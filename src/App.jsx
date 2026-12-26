@@ -88,7 +88,7 @@ export default function App() {
         )}
         {page === 'slip' && <SlipPage s={settings} go={go} />}
         {page === 'complaint' && <ComplaintPage go={go} />}
-        {page === 'vote-rules' && <VoteRulesPage go={go} />}
+        {page === 'vote-rules' && <VoteRulesPage s={settings} go={go} />}
         {page === 'photos' && <GalleryPage title="সমাবেশের ছবি" items={photos} go={go} />}
         {page === 'videos' && <GalleryPage title="সমাবেশের ভিডিও" items={videos} go={go} video />}
         {page === 'pledges' && <PledgesPage pledges={pledges} go={go} />}
@@ -165,6 +165,11 @@ function Home({ s, pledges, photos, videos, news, go }) {
         </div>
         <p>ভোটের তারিখ: {new Date(`${s.electionDate}T00:00:00`).toLocaleDateString('bn-BD', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
         <p>কেন্দ্র: {s.pollingCentre || 'শীঘ্রই জানানো হবে'} · সময়: {s.electionTime || 'শীঘ্রই জানানো হবে'}</p>
+        {s.pollingMap && (
+          <a className="big-btn gold map-btn" href={s.pollingMap} target="_blank" rel="noreferrer">
+            📍 গুগল ম্যাপে কেন্দ্র দেখুন
+          </a>
+        )}
       </section>
 
       <section className="section">
@@ -542,7 +547,7 @@ function ComplaintPage({ go }) {
   )
 }
 
-function VoteRulesPage({ go }) {
+function VoteRulesPage({ s, go }) {
   const steps = [
     ['🪪', 'ভোটার স্লিপ ও NID নিন', 'ভোটের দিন ভোটার স্লিপ আর জাতীয় পরিচয়পত্র (NID) সাথে নিয়ে নিজের ভোটকেন্দ্রে যান।'],
     ['🚶', 'লাইনে দাঁড়ান', 'কেন্দ্রে পৌঁছে শান্তভাবে লাইনে দাঁড়ান। কর্মকর্তাদের নির্দেশনা মেনে চলুন।'],
@@ -564,6 +569,11 @@ function VoteRulesPage({ go }) {
           </div>
         </article>
       ))}
+      {s.pollingCentre && (
+        <p className="empty">আপনার ভোটকেন্দ্র: <strong>{s.pollingCentre}</strong>
+          {s.pollingMap && <> — <a href={s.pollingMap} target="_blank" rel="noreferrer">📍 গুগল ম্যাপে দেখুন</a></>}
+        </p>
+      )}
       <p className="empty">মনে রাখবেন: ভোট আপনার অধিকার। কেউ জোর করে ভোট চাইলে বা বাধা দিলে কেন্দ্রের দায়িত্বপ্রাপ্ত কর্মকর্তাকে জানান।</p>
     </SubPage>
   )

@@ -387,7 +387,7 @@ const SETTING_FIELDS = [
   ['post', 'পদ'], ['ward', 'ওয়ার্ড'], ['union', 'ইউনিয়ন'], ['area', 'এলাকা'],
   ['slogan', 'স্লোগান'], ['symbolName', 'প্রতীকের নাম'],
   ['electionDate', 'ভোটের তারিখ (YYYY-MM-DD)'], ['electionTime', 'ভোটের সময়'],
-  ['pollingCentre', 'কেন্দ্রের নাম'],
+  ['pollingCentre', 'কেন্দ্রের নাম'], ['pollingMap', 'কেন্দ্রের গুগল ম্যাপ লিংক'],
   ['contactName', 'যোগাযোগের নাম'], ['contactRole', 'যোগাযোগের পরিচয়'],
   ['phone', 'মোবাইল নম্বর'], ['whatsapp', 'WhatsApp নম্বর (দেশের কোডসহ)'], ['email', 'ইমেইল'],
   ['creatorName', 'ক্রিয়েটরের নাম'], ['creatorFacebook', 'ক্রিয়েটরের Facebook লিংক'],

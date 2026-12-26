@@ -378,3 +378,4 @@ main > .big-btn, .home-actions .big-btn { margin-left: 14px; margin-right: 14px;
   50% { transform: translateY(-7px) scale(1.08); }
 }
 @media (prefers-reduced-motion: reduce) { .vote-anim span, .vote-step { animation: none; } }
+.map-btn { text-align: center; text-decoration: none; }
