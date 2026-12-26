@@ -3,7 +3,7 @@
 -- এতে আছে: সীমিত অ্যাডমিন (নাম+PIN), রিপোর্ট, অভিযোগ ট্র্যাকিং, কড়া RLS।
 -- PIN ডেটাবেসে শুধু হ্যাশ আকারে থাকে (pgcrypto crypt)।
 
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 
 -- ১) ভূমিকা (role): super = প্রধান অ্যাডমিন, editor = সীমিত অ্যাডমিন
 alter table public.admin_users add column if not exists role text not null default 'super'
@@ -42,10 +42,10 @@ create policy editor_profiles_super on public.editor_profiles
   for select using (public.is_super());
 
 insert into public.editor_profiles (name, pin_hash, active) values
-  ('Admin 1', crypt('2428', gen_salt('bf')), true),
-  ('Admin 2', crypt('3399', gen_salt('bf')), true),
-  ('Admin 3', crypt('4307', gen_salt('bf')), true),
-  ('Admin 4', crypt('4532', gen_salt('bf')), true)
+  ('Admin 1', '$2a$10$BJUpp/e7P5YWvLezaad87OGuSvQ8kIXNMIG7ymeHLIgBtVwJQfFim', true),
+  ('Admin 2', '$2a$10$pDVvcbpQ39LWO1Ov350XuObc2OpNt9oRjZyIcDVO6QYcFsIyEbZt2', true),
+  ('Admin 3', '$2a$10$i3mZv.KpbPLVBztxpThXVepejqsAsBfJp31M98k5t3Xj5pdem8L.W', true),
+  ('Admin 4', '$2a$10$rfDuEF6tUM7cgGuyZok7p.mQA4fl2Lm7wuU3ACq4aUNLnGWegcf1u', true)
 on conflict (name) do nothing;
 
 -- PIN যাচাই: শুধু editor ভূমিকার লগইন করা ব্যবহারকারী, চালু নাম, সঠিক PIN
@@ -53,7 +53,7 @@ create or replace function public.verify_editor_pin(p_name text, p_pin text)
 returns boolean language sql stable security definer set search_path = public as $$
   select public.is_editor() and exists (
     select 1 from public.editor_profiles
-    where name = p_name and active = true and pin_hash = crypt(p_pin, pin_hash)
+    where name = p_name and active = true and pin_hash = extensions.crypt(p_pin, pin_hash)
   );
 $$;
 revoke all on function public.verify_editor_pin(text, text) from public;
@@ -65,11 +65,11 @@ returns void language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_super() then raise exception 'শুধু প্রধান অ্যাডমিন পারবেন'; end if;
   insert into public.editor_profiles (name, pin_hash, active)
-  values (p_name, crypt(coalesce(p_pin, '0000'), gen_salt('bf')), coalesce(p_active, true))
+  values (p_name, extensions.crypt(coalesce(p_pin, '0000'), extensions.gen_salt('bf')), coalesce(p_active, true))
   on conflict (name) do update set
     active = coalesce(p_active, public.editor_profiles.active),
     pin_hash = case when p_pin is null then public.editor_profiles.pin_hash
-                    else crypt(p_pin, gen_salt('bf')) end;
+                    else extensions.crypt(p_pin, extensions.gen_salt('bf')) end;
 end;
 $$;
 revoke all on function public.upsert_editor(text, text, boolean) from public;
