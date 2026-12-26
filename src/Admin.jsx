@@ -185,7 +185,7 @@ function AdminMgmt({ setMsg }) {
   }
   return (
     <div className="admin-box">
-      <p className="note">সীমিত অ্যাডমিনরা {EDITOR_EMAIL} ইমেইল ও مشترক পাসওয়ার্ড, নিজের নাম ও PIN দিয়ে লগইন করবেন।
+      <p className="note">সীমিত অ্যাডমিনরা {EDITOR_EMAIL} ইমেইল ও সবার একই পাসওয়ার্ড, নিজের নাম ও PIN দিয়ে লগইন করবেন।
         তারা শুধু প্রচারণার ছবি, ভিডিও, মিডিয়া তালিকা, সংবাদ ও অভিযোগ দেখতে/বদলাতে পারবেন।</p>
       {rows.map((r) => (
         <div key={r.id} className="admin-row">
