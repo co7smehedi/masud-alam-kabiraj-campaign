@@ -243,3 +243,45 @@ button:active { transform: scale(.97); }
 .st-সম্পন্ন { background: #16a34a; }
 .st-বাতিল { background: #1f2937; }
 .st-delete { background: #dc2626; opacity: 1; }
+
+/* Compact header/footer, slider gallery, instant lightbox close */
+.topbar { padding: 6px 12px; }
+.brand-photo { width: 42px; height: 42px; }
+.brand-text strong { font-size: 17px; line-height: 1.2; }
+.brand-text small { font-size: 13px; }
+.symbol-badge { padding: 3px 8px; border-radius: 10px; }
+.symbol-emoji { font-size: 20px; }
+.symbol-badge img { width: 26px; height: 26px; }
+.symbol-badge small { font-size: 11px; }
+.bottom-nav { padding: 4px; border-radius: 16px; bottom: 6px; }
+.bottom-nav button { padding: 4px 2px; font-size: 13px; border-radius: 10px; }
+.bottom-nav button span { font-size: 17px; }
+.app { padding-bottom: 74px; }
+.footer { padding: 14px 16px 6px; margin-top: 10px; }
+.creator { gap: 12px; }
+.creator img { width: 92px; height: 92px; }
+.creator strong { font-size: 19px; }
+.creator p { font-size: 15px; }
+.disclaimer { font-size: 13px; margin: 8px 0 0; }
+/* no replaying section animation (was spinning page on lightbox close) */
+section, .media-item { animation: none; }
+.lightbox, .lightbox-inner { animation: none; }
+.slider-wrap { position: relative; }
+.media-grid.slider {
+  display: flex; overflow-x: auto; gap: 12px; padding: 4px 2px 10px;
+  scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.media-grid.slider::-webkit-scrollbar { display: none; }
+.media-grid.slider .media-item { flex: 0 0 82%; scroll-snap-align: center; }
+@media (min-width: 720px) { .media-grid.slider .media-item { flex-basis: 46%; } }
+.media-grid.slider .media-item img { aspect-ratio: 4/3; object-fit: contain; }
+.slide-btn {
+  position: absolute; top: 42%; z-index: 5; width: 42px; height: 42px; border-radius: 50%;
+  border: 1.5px solid var(--gold); background: rgba(10,22,51,.85); color: var(--gold-2);
+  font-size: 26px; line-height: 1; display: grid; place-items: center;
+}
+.slide-btn.prev { left: 2px; }
+.slide-btn.next { right: 2px; }
+.slide-dots { display: flex; justify-content: center; gap: 6px; margin: 2px 0 8px; }
+.slide-dots span { width: 8px; height: 8px; border-radius: 50%; background: rgba(251,246,234,.3); transition: all .3s ease; }
+.slide-dots span.on { background: var(--gold); width: 22px; border-radius: 99px; }

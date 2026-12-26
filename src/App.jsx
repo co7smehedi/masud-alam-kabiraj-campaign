@@ -260,6 +260,16 @@ function VideoPlayer({ m, auto }) {
 
 function MediaGrid({ items, video }) {
   const [light, setLight] = useState(null)
+  const trackRef = useRef(null)
+  const [idx, setIdx] = useState(0)
+  const slide = (dir) => {
+    const el = trackRef.current
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.82, behavior: 'smooth' })
+  }
+  const onScroll = () => {
+    const el = trackRef.current
+    if (el) setIdx(Math.round(el.scrollLeft / (el.clientWidth * 0.82)))
+  }
   useEffect(() => {
     if (!light) return
     const y = window.scrollY
@@ -279,7 +289,9 @@ function MediaGrid({ items, video }) {
   if (!items.length) return <p className="empty">শীঘ্রই ছবি/ভিডিও যোগ করা হবে।</p>
   return (
     <>
-      <div className="media-grid">
+      <div className="slider-wrap">
+        <button className="slide-btn prev" aria-label="আগেরটি" onClick={() => slide(-1)}>‹</button>
+        <div className="media-grid slider" ref={trackRef} onScroll={onScroll}>
         {items.map((m) => (
           <figure key={m.id} className="media-item">
             <button className="media-thumb" onClick={() => setLight(m)} aria-label={m.title || 'খুলুন'}>
@@ -290,7 +302,12 @@ function MediaGrid({ items, video }) {
             {(m.title || m.place) && <figcaption>{m.title}{m.place ? ` · ${m.place}` : ''}</figcaption>}
           </figure>
         ))}
+        </div>
+        <button className="slide-btn next" aria-label="পরেরটি" onClick={() => slide(1)}>›</button>
       </div>
+      <div className="slide-dots">{items.map((m, i) => (
+        <span key={m.id} className={i === idx ? 'on' : ''} />
+      ))}</div>
       {light && createPortal(
         <div className="lightbox" onClick={() => setLight(null)}>
           <button className="lightbox-close" aria-label="বন্ধ করুন">✕</button>
