@@ -1,9 +1,22 @@
 import { useEffect, useState } from 'react'
 import { supabase, supabaseReady } from './supabase'
 
+export const EDITOR_EMAIL = 'masudalompost@gmail.com'
+let actorName = 'প্রধান অ্যাডমিন'
+export async function logActivity(action, prefix, link, details) {
+  try {
+    await supabase.rpc('log_activity', {
+      p_actor: actorName, p_action: action, p_prefix: prefix,
+      p_link: link || '', p_details: details || '',
+    })
+  } catch { /* রিপোর্ট ব্যর্থ হলেও মূল কাজ আটকাবে না */ }
+}
+
 export default function AdminPage({ settings, pledges, media, news, reload, go }) {
   const [user, setUser] = useState(null)
-  const [tab, setTab] = useState('photos-home')
+  const [role, setRole] = useState(null)
+  const [editorName, setEditorName] = useState(() => sessionStorage.getItem('editorName') || '')
+  const [tab, setTab] = useState('campaign-photos')
   const [msg, setMsg] = useState('')
 
   useEffect(() => {
@@ -12,6 +25,16 @@ export default function AdminPage({ settings, pledges, media, news, reload, go }
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setUser(session?.user || null))
     return () => sub.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    if (!user) { setRole(null); return }
+    supabase.from('admin_users').select('role').eq('user_id', user.id).maybeSingle()
+      .then(({ data }) => setRole(data?.role || (user.email === EDITOR_EMAIL ? 'editor' : 'super')))
+  }, [user])
+
+  const isSuper = role === 'super'
+  useEffect(() => { actorName = isSuper ? 'প্রধান অ্যাডমিন' : (editorName || 'সীমিত অ্যাডমিন') }, [isSuper, editorName])
+  useEffect(() => { if (isSuper) setTab('photos-home') }, [isSuper])
 
   if (!supabaseReady) {
     return (
@@ -24,25 +47,32 @@ export default function AdminPage({ settings, pledges, media, news, reload, go }
     )
   }
   if (!user) return <Login go={go} />
+  if (role === null) return <section className="subpage"><p className="empty">লোড হচ্ছে…</p></section>
+  if (!isSuper && !editorName) return <EditorPinGate go={go} onOk={(n) => { sessionStorage.setItem('editorName', n); setEditorName(n) }} />
 
-  const tabs = [
-    ['photos-home', 'হোমের ছবি'],
+  const editorTabs = [
     ['campaign-photos', 'প্রচারণার ছবি'],
     ['campaign-videos', 'প্রচারণার ভিডিও'],
     ['media-list', 'মিডিয়া তালিকা'],
-    ['pledges', 'অঙ্গীকার'],
-    ['settings', 'নির্বাচন ও যোগাযোগ'],
     ['news', 'সংবাদ'],
     ['complaints', 'অভিযোগ'],
-    ['voters', 'ভোটার তালিকা'],
   ]
+  const tabs = isSuper ? [
+    ['photos-home', 'হোমের ছবি'],
+    ...editorTabs,
+    ['pledges', 'অঙ্গীকার'],
+    ['settings', 'নির্বাচন ও যোগাযোগ'],
+    ['voters', 'ভোটার তালিকা'],
+    ['admin-mgmt', 'অ্যাডমিন ব্যবস্থাপনা'],
+    ['report', 'রিপোর্ট'],
+  ] : editorTabs
 
   return (
     <section className="subpage admin">
       <button className="back-btn" onClick={() => go('home')}>← হোমে ফিরুন</button>
       <h1>অ্যাডমিন প্যানেল</h1>
-      <p className="note">লগইন: {user.email}{' '}
-        <button className="link-btn" onClick={() => supabase.auth.signOut()}>লগআউট</button>
+      <p className="note">লগইন: {isSuper ? user.email : `${editorName} (${user.email})`}{' '}
+        <button className="link-btn" onClick={() => { sessionStorage.removeItem('editorName'); setEditorName(''); supabase.auth.signOut() }}>লগআউট</button>
       </p>
       {msg && <p className="success">{msg}</p>}
       <div className="admin-tabs">
@@ -58,7 +88,9 @@ export default function AdminPage({ settings, pledges, media, news, reload, go }
       {tab === 'settings' && <SettingsEditor settings={settings} reload={reload} setMsg={setMsg} />}
       {tab === 'news' && <NewsEditor news={news} reload={reload} setMsg={setMsg} />}
       {tab === 'complaints' && <ComplaintsAdmin setMsg={setMsg} />}
-      {tab === 'voters' && <VotersAdmin setMsg={setMsg} />}
+      {tab === 'voters' && isSuper && <VotersAdmin setMsg={setMsg} />}
+      {tab === 'admin-mgmt' && isSuper && <AdminMgmt setMsg={setMsg} />}
+      {tab === 'report' && isSuper && <ActivityReport setMsg={setMsg} />}
     </section>
   )
 }
@@ -66,11 +98,23 @@ export default function AdminPage({ settings, pledges, media, news, reload, go }
 function Login({ go }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [name, setName] = useState('Admin 1')
+  const [pin, setPin] = useState('')
   const [err, setErr] = useState('')
+  const isEditor = email.trim().toLowerCase() === EDITOR_EMAIL
   async function submit(e) {
-    e.preventDefault()
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) setErr('লগইন হয়নি। ইমেইল ও পাসওয়ার্ড ঠিক আছে কিনা দেখুন।')
+    e.preventDefault(); setErr('')
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    if (error) { setErr('লগইন হয়নি। ইমেইল ও পাসওয়ার্ড ঠিক আছে কিনা দেখুন।'); return }
+    if (isEditor) {
+      const { data, error: pinErr } = await supabase.rpc('verify_editor_pin', { p_name: name, p_pin: pin })
+      if (pinErr || !data) {
+        await supabase.auth.signOut()
+        setErr('নাম বা PIN ঠিক নেই, অথবা আপনার অনুমতি বন্ধ আছে।')
+        return
+      }
+      sessionStorage.setItem('editorName', name)
+    }
   }
   return (
     <section className="subpage">
@@ -79,10 +123,112 @@ function Login({ go }) {
       <form className="form" onSubmit={submit}>
         <label>ইমেইল<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label>পাসওয়ার্ড<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+        {isEditor && (
+          <>
+            <label>আপনার নাম
+              <select value={name} onChange={(e) => setName(e.target.value)}>
+                {['Admin 1','Admin 2','Admin 3','Admin 4'].map((n) => <option key={n}>{n}</option>)}
+              </select>
+            </label>
+            <label>আপনার PIN (৪ সংখ্যা)<input inputMode="numeric" maxLength="4" value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} required /></label>
+          </>
+        )}
         {err && <p className="empty">{err}</p>}
         <button className="big-btn gold" type="submit">প্রবেশ করুন</button>
       </form>
     </section>
+  )
+}
+
+function EditorPinGate({ go, onOk }) {
+  const [name, setName] = useState('Admin 1')
+  const [pin, setPin] = useState('')
+  const [err, setErr] = useState('')
+  async function submit(e) {
+    e.preventDefault()
+    const { data, error } = await supabase.rpc('verify_editor_pin', { p_name: name, p_pin: pin })
+    if (error || !data) setErr('নাম বা PIN ঠিক নেই, অথবা আপনার অনুমতি বন্ধ আছে।')
+    else onOk(name)
+  }
+  return (
+    <section className="subpage">
+      <button className="back-btn" onClick={() => go('home')}>← হোমে ফিরুন</button>
+      <h1>নাম ও PIN দিন</h1>
+      <form className="form" onSubmit={submit}>
+        <label>আপনার নাম
+          <select value={name} onChange={(e) => setName(e.target.value)}>
+            {['Admin 1','Admin 2','Admin 3','Admin 4'].map((n) => <option key={n}>{n}</option>)}
+          </select>
+        </label>
+        <label>আপনার PIN (৪ সংখ্যা)<input inputMode="numeric" maxLength="4" value={pin}
+          onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} required /></label>
+        {err && <p className="empty">{err}</p>}
+        <button className="big-btn gold" type="submit">প্রবেশ করুন</button>
+      </form>
+    </section>
+  )
+}
+
+function AdminMgmt({ setMsg }) {
+  const [rows, setRows] = useState([])
+  const [form, setForm] = useState({ name: '', pin: '' })
+  const load = async () => {
+    const { data, error } = await supabase.from('editor_profiles').select('id,name,active,created_at').order('name')
+    if (error) setMsg(`সমস্যা: ${error.message}`); else setRows(data || [])
+  }
+  useEffect(() => { load() }, [])
+  async function save(name, pin, active) {
+    const { error } = await supabase.rpc('upsert_editor', { p_name: name, p_pin: pin || null, p_active: active })
+    if (error) setMsg(`সমস্যা: ${error.message}`)
+    else { setMsg('সংরক্ষণ হয়েছে।'); load() }
+  }
+  return (
+    <div className="admin-box">
+      <p className="note">সীমিত অ্যাডমিনরা {EDITOR_EMAIL} ইমেইল ও مشترক পাসওয়ার্ড, নিজের নাম ও PIN দিয়ে লগইন করবেন।
+        তারা শুধু প্রচারণার ছবি, ভিডিও, মিডিয়া তালিকা, সংবাদ ও অভিযোগ দেখতে/বদলাতে পারবেন।</p>
+      {rows.map((r) => (
+        <div key={r.id} className="admin-row">
+          <span>{r.name} — {r.active ? 'চালু' : 'বন্ধ'}</span>
+          <button onClick={() => save(r.name, null, !r.active)}>{r.active ? 'অনুমতি বাতিল' : 'অনুমতি দিন'}</button>
+          <button onClick={() => {
+            const pin = prompt(`${r.name}-এর নতুন ৪ সংখ্যার PIN লিখুন`)
+            if (pin && /^\d{4}$/.test(pin)) save(r.name, pin, r.active)
+            else if (pin) setMsg('PIN ঠিক ৪ সংখ্যার হতে হবে।')
+          }}>PIN বদলান</button>
+        </div>
+      ))}
+      <form className="form" onSubmit={(e) => { e.preventDefault(); save(form.name.trim(), form.pin, true); setForm({ name: '', pin: '' }) }}>
+        <h3>নতুন সীমিত অ্যাডমিন</h3>
+        <label>নাম<input value={form.name} required onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+        <label>PIN (৪ সংখ্যা)<input inputMode="numeric" maxLength="4" required value={form.pin}
+          onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, '') })} /></label>
+        <button className="big-btn gold" type="submit">যোগ করুন</button>
+      </form>
+    </div>
+  )
+}
+
+function ActivityReport({ setMsg }) {
+  const [rows, setRows] = useState([])
+  useEffect(() => {
+    supabase.from('activity_log').select('*').order('created_at', { ascending: false }).limit(200)
+      .then(({ data, error }) => { if (error) setMsg(`সমস্যা: ${error.message}`); else setRows(data || []) })
+  }, [])
+  if (!rows.length) return <p className="empty">এখনো কোনো কাজের রিপোর্ট নেই।</p>
+  return (
+    <div className="admin-box">
+      {rows.map((r) => (
+        <div key={r.id} className="admin-row">
+          <span><strong>{r.actor_name}</strong> {r.action}
+            {r.details ? ` — ${r.details}` : ''}<br />
+            <small>{new Date(r.created_at).toLocaleString('bn-BD')}</small></span>
+          {r.link
+            ? <a className="cbtn" href={r.link} target="_blank" rel="noreferrer">{r.tracking_no}</a>
+            : <span>{r.tracking_no}</span>}
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -142,6 +288,8 @@ function UploadMedia({ kind, reload, setMsg }) {
         date: form.date || null, url, visible: true,
       })
       if (error) throw error
+      await logActivity(kind === 'photo' ? 'ছবি আপলোড করেছে' : 'ভিডিও আপলোড করেছে',
+        kind === 'photo' ? 'IMG' : 'VID', url, form.title)
       setMsg('আপলোড হয়ে গেছে।')
       setForm({ title: '', place: '', date: '', category: 'rally', link: '' })
       setFile(null)
@@ -175,7 +323,12 @@ function MediaList({ media, reload, setMsg }) {
       ? await supabase.from('media_items').delete().eq('id', id)
       : await supabase.from('media_items').update(patch).eq('id', id)
     if (error) setMsg(`সমস্যা: ${error.message}`)
-    else { setMsg('হয়ে গেছে।'); reload() }
+    else {
+      const m = media.find((x) => x.id === id)
+      await logActivity(patch === 'delete' ? 'মিডিয়া মুছেছে' : 'মিডিয়ার অবস্থা বদলেছে',
+        m?.kind === 'video' ? 'VID' : 'IMG', m?.url, m?.title)
+      setMsg('হয়ে গেছে।'); reload()
+    }
   }
   const rows = media.filter((m) => !String(m.id).startsWith('seed-'))
   if (!rows.length) return <p className="empty">অ্যাডমিন থেকে এখনো কিছু আপলোড হয়নি।</p>
@@ -257,7 +410,10 @@ function NewsEditor({ news, reload, setMsg }) {
     e.preventDefault()
     const { error } = await supabase.from('news_posts').insert({ ...form, visible: true })
     if (error) setMsg(`সমস্যা: ${error.message}`)
-    else { setMsg('সংবাদ প্রকাশ হয়েছে।'); setForm({ title: '', body: '' }); reload() }
+    else {
+      await logActivity('সংবাদ প্রকাশ করেছে', 'NEWS', '', form.title)
+      setMsg('সংবাদ প্রকাশ হয়েছে।'); setForm({ title: '', body: '' }); reload()
+    }
   }
   async function del(id) {
     await supabase.from('news_posts').delete().eq('id', id)
@@ -280,27 +436,43 @@ function NewsEditor({ news, reload, setMsg }) {
 
 function ComplaintsAdmin({ setMsg }) {
   const [rows, setRows] = useState([])
+  const [q, setQ] = useState('')
+  const [notes, setNotes] = useState({})
   const load = async () => {
     const { data, error } = await supabase.from('complaints').select('*').order('created_at', { ascending: false })
     if (error) setMsg(`সমস্যা: ${error.message}`)
     else setRows(data || [])
   }
   useEffect(() => { load() }, [])
-  async function setStatus(id, status) {
-    await supabase.from('complaints').update({ status }).eq('id', id)
+  async function setStatus(c, status) {
+    const note = notes[c.id] || ''
+    const { error } = await supabase.from('complaints')
+      .update({ status, admin_note: note || c.admin_note || '' }).eq('id', c.id)
+    if (error) { setMsg(`সমস্যা: ${error.message}`); return }
+    await supabase.from('complaint_events').insert({ complaint_id: c.id, status, note })
+    await logActivity(`অভিযোগের অবস্থা “${status}” করেছে`, 'CMP', '', c.tracking_no || '')
+    setMsg('অভিযোগের অবস্থা বদলে গেছে।')
     load()
   }
-  if (!rows.length) return <p className="empty">এখনো কোনো অভিযোগ আসেনি।</p>
+  const shown = rows.filter((c) => !q || (c.tracking_no || '').toLowerCase().includes(q.toLowerCase())
+    || c.mobile.includes(q) || c.name.includes(q))
   return (
     <div className="admin-box">
-      {rows.map((c) => (
+      <form className="form"><label>ট্র্যাকিং নম্বর দিয়ে খুঁজুন
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="CMP-1001" /></label></form>
+      {!shown.length && <p className="empty">কোনো অভিযোগ পাওয়া যায়নি।</p>}
+      {shown.map((c) => (
         <article key={c.id} className="complaint-card">
-          <h3>{c.category} — {c.area}</h3>
+          <h3>{c.tracking_no || ''} · {c.category} — {c.area}</h3>
           <p>{c.details}</p>
           <small>{c.name} · {c.mobile} · {new Date(c.created_at).toLocaleString('bn-BD')} · অবস্থা: {c.status}</small>
+          {c.admin_note && <p>আপডেট: {c.admin_note}</p>}
+          <form className="form"><label>আপডেট/জবাব লিখুন
+            <input value={notes[c.id] || ''} onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })} /></label></form>
           <div className="row-btns">
-            <button onClick={() => setStatus(c.id, 'পড়া হয়েছে')}>পড়া হয়েছে</button>
-            <button onClick={() => setStatus(c.id, 'সমাধান হয়েছে')}>সমাধান হয়েছে</button>
+            {['চলমান', 'সম্পন্ন', 'বাতিল'].map((st) => (
+              <button key={st} onClick={() => setStatus(c, st)}>{st}</button>
+            ))}
           </div>
         </article>
       ))}

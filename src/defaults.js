@@ -82,8 +82,10 @@ export const DEFAULT_PLEDGES = [
 ]
 
 export const DEFAULT_MEDIA = [
+  ...[1,2,3,4,5,6].map((n) => ({ id: `seed-rally-${n}`, kind: 'photo', category: 'rally', title: 'সমাবেশের ছবি', url: `/images/rally-${n}.jpg`, place: '', date: '' })),
   { id: 'seed-banner', kind: 'photo', category: 'campaign', title: 'প্রচারণা ব্যানার', url: '/images/banner.jpg', place: '', date: '' },
   { id: 'seed-candidate', kind: 'photo', category: 'campaign', title: 'প্রার্থী', url: '/images/candidate.jpg', place: '', date: '' },
+  { id: 'seed-nomination', kind: 'video', category: 'campaign', title: 'মনোনয়ন সংক্রান্ত ভিডিও', url: 'https://www.facebook.com/reel/2208240406467013/', place: '', date: '' },
   { id: 'seed-reel', kind: 'video', category: 'campaign', title: 'প্রচারণা ভিডিও (AI-সহায়তায় তৈরি)', url: '/video/campaign-reel.mp4', place: '', date: '' },
 ]
 

@@ -59,7 +59,7 @@ export default function App() {
       if (map.site) setSettings({ ...DEFAULT_SETTINGS, ...map.site })
       if (Array.isArray(map.pledges) && map.pledges.length) setPledges(map.pledges)
     }
-    if (m && m.length) setMedia([...m, ...DEFAULT_MEDIA.filter((d) => d.kind === 'video')])
+    if (m && m.length) setMedia([...m, ...DEFAULT_MEDIA.filter((d) => !m.some((x) => x.url === d.url))])
     if (n) setNews(n)
   }, [])
 
@@ -122,7 +122,7 @@ function Home({ s, pledges, photos, videos, news, go }) {
           <h1>{s.candidateName}</h1>
           <p className="hero-post">{s.post}</p>
           <p className="hero-badge">{s.candidateTitle}</p>
-          <p className="hero-area">{s.union} · {s.area}</p>
+          <p className="hero-area">{s.union} · {s.ward}</p>
           <blockquote>{s.slogan}</blockquote>
           <p className="hero-intro">{s.intro}</p>
           <button className="big-btn gold" onClick={() => go('slip')}>
@@ -140,7 +140,7 @@ function Home({ s, pledges, photos, videos, news, go }) {
       </section>
 
       <section className="card countdown">
-        <h2>ভোটের দিন পর্যন্ত বাকি</h2>
+        <h2>ভোটের এখনো বাকি আছে</h2>
         <div className="cd-grid">
           <div><strong>{bn(cd.days)}</strong><span>দিন</span></div>
           <div><strong>{bn(cd.hours)}</strong><span>ঘণ্টা</span></div>
@@ -165,14 +165,14 @@ function Home({ s, pledges, photos, videos, news, go }) {
 
       <section className="section">
         <h2>সমাবেশের ছবি</h2>
-        <MediaGrid items={photos.slice(0, 4)} />
-        <button className="link-btn" onClick={() => go('photos')}>সব ছবি দেখুন →</button>
+        <MediaGrid items={photos.slice(0, 6)} />
+        <button className="link-btn" onClick={() => go('photos')}>আরো দেখুন →</button>
       </section>
 
       <section className="section">
         <h2>সমাবেশের ভিডিও</h2>
-        <MediaGrid items={videos.slice(0, 2)} video />
-        <button className="link-btn" onClick={() => go('videos')}>সব ভিডিও দেখুন →</button>
+        <MediaGrid items={videos.slice(0, 6)} video />
+        <button className="link-btn" onClick={() => go('videos')}>আরো দেখুন →</button>
       </section>
 
       <section className="section">
@@ -242,21 +242,48 @@ function PledgeList({ pledges }) {
   )
 }
 
+export function videoEmbed(url) {
+  const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/)
+  if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0`
+  if (/facebook\.com|fb\.watch/.test(url))
+    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false&width=560`
+  return null
+}
+
+function VideoPlayer({ m, auto }) {
+  const embed = videoEmbed(m.url)
+  if (embed) return <iframe className="video-embed" src={embed + (auto && embed.includes('youtube') ? '&autoplay=1' : '')}
+    title={m.title || 'ভিডিও'} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" />
+  return <video src={m.url} controls playsInline preload="metadata" autoPlay={auto} />
+}
+
 function MediaGrid({ items, video }) {
+  const [light, setLight] = useState(null)
   if (!items.length) return <p className="empty">শীঘ্রই ছবি/ভিডিও যোগ করা হবে।</p>
   return (
-    <div className="media-grid">
-      {items.map((m) => (
-        <figure key={m.id} className="media-item">
-          {video || m.kind === 'video'
-            ? (m.url.includes('youtube') || m.url.includes('youtu.be')
-                ? <a className="video-link" href={m.url} target="_blank" rel="noreferrer">▶ ভিডিও দেখুন</a>
-                : <video src={m.url} controls playsInline preload="metadata" />)
-            : <img src={m.url} alt={m.title || ''} loading="lazy" />}
-          {(m.title || m.place) && <figcaption>{m.title}{m.place ? ` · ${m.place}` : ''}</figcaption>}
-        </figure>
-      ))}
-    </div>
+    <>
+      <div className="media-grid">
+        {items.map((m) => (
+          <figure key={m.id} className="media-item">
+            <button className="media-thumb" onClick={() => setLight(m)} aria-label={m.title || 'খুলুন'}>
+              {video || m.kind === 'video'
+                ? <span className="video-thumb">▶<small>{m.title || 'ভিডিও'}</small></span>
+                : <img src={m.url} alt={m.title || ''} loading="lazy" />}
+            </button>
+            {(m.title || m.place) && <figcaption>{m.title}{m.place ? ` · ${m.place}` : ''}</figcaption>}
+          </figure>
+        ))}
+      </div>
+      {light && (
+        <div className="lightbox" onClick={() => setLight(null)}>
+          <button className="lightbox-close" aria-label="বন্ধ করুন">✕</button>
+          <div className="lightbox-inner" onClick={(e) => e.stopPropagation()}>
+            {light.kind === 'video' ? <VideoPlayer m={light} auto /> : <img src={light.url} alt={light.title || ''} />}
+            {light.title && <p>{light.title}</p>}
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -285,7 +312,15 @@ function PledgesPage({ pledges, go }) {
 }
 
 function GalleryPage({ title, items, go, video }) {
-  return <SubPage title={title} go={go}><MediaGrid items={items} video={video} /></SubPage>
+  const [count, setCount] = useState(6)
+  return (
+    <SubPage title={title} go={go}>
+      <MediaGrid items={items.slice(0, count)} video={video} />
+      {count < items.length && (
+        <button className="big-btn gold" onClick={() => setCount(count + 6)}>আরো দেখুন</button>
+      )}
+    </SubPage>
+  )
 }
 
 function NewsPage({ news, go }) {
@@ -378,51 +413,83 @@ function SlipPage({ s, go }) {
 
 function ComplaintPage({ go }) {
   const [form, setForm] = useState({ name: '', mobile: '', area: '', category: 'রাস্তা ও যোগাযোগ', details: '' })
-  const [done, setDone] = useState(false)
+  const [tracking, setTracking] = useState('')
   const [err, setErr] = useState('')
+  const [check, setCheck] = useState({ tracking: '', mobile: '' })
+  const [status, setStatus] = useState(null)
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
   async function submit(e) {
-    e.preventDefault()
-    setErr('')
-    if (!supabase) {
-      setErr('অনলাইন জমা এখনো চালু হয়নি। সাইট চালু হলে এখান থেকে সরাসরি অভিযোগ পাঠানো যাবে।')
-      return
-    }
-    const { error } = await supabase.from('complaints').insert(form)
+    e.preventDefault(); setErr('')
+    if (!supabase) { setErr('অনলাইন জমা এখনো চালু হয়নি।'); return }
+    supabase.rpc('cleanup_complaints').then(() => {}, () => {});
+    const { data, error } = await supabase.rpc('submit_complaint', {
+      p_name: form.name, p_mobile: form.mobile, p_area: form.area,
+      p_category: form.category, p_details: form.details,
+    })
     if (error) setErr('জমা দিতে সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।')
-    else setDone(true)
+    else setTracking(data)
   }
 
-  if (done) {
-    return (
-      <SubPage title="অভিযোগ জানান" go={go}>
-        <p className="success">✅ আপনার অভিযোগ জমা হয়েছে। ধন্যবাদ।</p>
-        <button className="big-btn gold" onClick={() => go('home')}>হোমে ফিরুন</button>
-      </SubPage>
-    )
+  async function checkStatus(e) {
+    e.preventDefault(); setStatus(null)
+    if (!supabase) return
+    const { data, error } = await supabase.rpc('complaint_status', {
+      p_tracking: check.tracking.trim(), p_mobile: check.mobile.trim(),
+    })
+    if (error || !data || !data.length) setStatus({ error: 'ট্র্যাকিং নম্বর বা মোবাইল নম্বর মিলছে না।' })
+    else setStatus(data[0])
   }
+
   return (
     <SubPage title="অভিযোগ জানান" go={go}>
-      <p>এলাকার যেকোনো সমস্যা জানান। আমরা বিষয়টি পর্যালোচনা করব।</p>
-      <form className="form" onSubmit={submit}>
-        <label>আপনার নাম<input value={form.name} onChange={set('name')} required /></label>
-        <label>মোবাইল নম্বর<input value={form.mobile} onChange={set('mobile')} required inputMode="tel" /></label>
-        <label>গ্রাম / এলাকা<input value={form.area} onChange={set('area')} required /></label>
-        <label>সমস্যার ধরন
-          <select value={form.category} onChange={set('category')}>
-            <option>রাস্তা ও যোগাযোগ</option>
-            <option>পানি ও জলাবদ্ধতা</option>
-            <option>ভাতা ও সরকারি সহায়তা</option>
-            <option>শিক্ষা</option>
-            <option>স্বাস্থ্য</option>
-            <option>অন্যান্য</option>
-          </select>
-        </label>
-        <label>বিস্তারিত লিখুন<textarea rows="5" value={form.details} onChange={set('details')} required /></label>
-        {err && <p className="empty">{err}</p>}
-        <button className="big-btn gold" type="submit">অভিযোগ জমা দিন</button>
-      </form>
+      {tracking ? (
+        <>
+          <p className="success">✅ আপনার অভিযোগ জমা হয়েছে। ধন্যবাদ।</p>
+          <p className="tracking-box">আপনার ট্র্যাকিং নম্বর:<br /><strong>{tracking}</strong><br />
+            <small>এই নম্বরটি সেভ করে রাখুন। পরে মোবাইল নম্বরসহ দিলে অভিযোগের অবস্থা দেখতে পাবেন।</small></p>
+        </>
+      ) : (
+        <>
+          <p>এলাকার যেকোনো সমস্যা জানান। আমরা বিষয়টি পর্যালোচনা করব।</p>
+          <form className="form" onSubmit={submit}>
+            <label>আপনার নাম<input value={form.name} onChange={set('name')} required /></label>
+            <label>মোবাইল নম্বর<input value={form.mobile} onChange={set('mobile')} required inputMode="tel" /></label>
+            <label>গ্রাম / এলাকা<input value={form.area} onChange={set('area')} required /></label>
+            <label>সমস্যার ধরন
+              <select value={form.category} onChange={set('category')}>
+                <option>রাস্তা ও যোগাযোগ</option><option>পানি ও জলাবদ্ধতা</option>
+                <option>ভাতা ও সরকারি সহায়তা</option><option>শিক্ষা</option>
+                <option>স্বাস্থ্য</option><option>অন্যান্য</option>
+              </select>
+            </label>
+            <label>বিস্তারিত লিখুন<textarea rows="5" value={form.details} onChange={set('details')} required /></label>
+            {err && <p className="empty">{err}</p>}
+            <button className="big-btn gold" type="submit">অভিযোগ জমা দিন</button>
+          </form>
+        </>
+      )}
+      <section className="section">
+        <h2>অভিযোগের অবস্থা দেখুন</h2>
+        <form className="form" onSubmit={checkStatus}>
+          <label>ট্র্যাকিং নম্বর<input value={check.tracking} required placeholder="CMP-1001"
+            onChange={(e) => setCheck({ ...check, tracking: e.target.value })} /></label>
+          <label>মোবাইল নম্বর<input value={check.mobile} required inputMode="tel"
+            onChange={(e) => setCheck({ ...check, mobile: e.target.value })} /></label>
+          <button className="big-btn outline" type="submit">অবস্থা দেখুন</button>
+        </form>
+        {status?.error && <p className="empty">{status.error}</p>}
+        {status && !status.error && (
+          <article className="result-card">
+            <h3>{status.tracking_no} — অবস্থা: {status.status}</h3>
+            {status.admin_note && <p>আপডেট: {status.admin_note}</p>}
+            {(status.timeline || []).map((t, i) => (
+              <p key={i}>• {t.status}{t.note ? ` — ${t.note}` : ''}<br />
+                <small>{new Date(t.created_at).toLocaleString('bn-BD')}</small></p>
+            ))}
+          </article>
+        )}
+      </section>
     </SubPage>
   )
 }
