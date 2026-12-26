@@ -239,3 +239,28 @@ returns void language sql security definer set search_path = public as $$
      or (status = 'সম্পন্ন' and coalesce(updated_at, created_at) < now() - interval '7 days');
 $$;
 grant execute on function public.cleanup_complaints() to anon, authenticated;
+
+-- ভিজিটর কাউন্টার: মোট ও আজকের
+create table if not exists public.site_visits (
+  day date primary key,
+  count bigint not null default 0
+);
+alter table public.site_visits enable row level security;
+create or replace function public.increment_visit()
+returns table (total bigint, today bigint)
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.site_visits (day, count) values (current_date, 1)
+  on conflict (day) do update set count = public.site_visits.count + 1;
+  return query select
+    (select coalesce(sum(count), 0) from public.site_visits),
+    (select coalesce(count, 0) from public.site_visits where day = current_date);
+end $$;
+create or replace function public.get_visits()
+returns table (total bigint, today bigint)
+language sql stable security definer set search_path = public as $$
+  select (select coalesce(sum(count), 0) from public.site_visits),
+         (select coalesce(count, 0) from public.site_visits where day = current_date);
+$$;
+grant execute on function public.increment_visit() to anon, authenticated;
+grant execute on function public.get_visits() to anon, authenticated;
