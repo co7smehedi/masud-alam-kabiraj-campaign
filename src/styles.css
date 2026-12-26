@@ -232,3 +232,14 @@ button:active { transform: scale(.97); }
   button, a, .media-thumb img { transition: none; }
 }
 .login-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 6px; }
+
+/* Complaint status colours */
+.status-badge { display: inline-block; padding: 4px 14px; border-radius: 999px; font-weight: 700; color: #fff; }
+.status-btn { border: 2px solid transparent; border-radius: 14px; padding: 12px 16px; font-size: 17px; font-weight: 700; color: #fff; opacity: .55; }
+.status-btn:hover { opacity: .85; }
+.status-btn.on { opacity: 1; border-color: #fff; box-shadow: 0 0 0 3px var(--gold), 0 6px 16px rgba(0,0,0,.35); transform: scale(1.04); }
+.st-নতুন { background: #2563eb; }
+.st-চলমান { background: #d97706; }
+.st-সম্পন্ন { background: #16a34a; }
+.st-বাতিল { background: #1f2937; }
+.st-delete { background: #dc2626; opacity: 1; }

@@ -468,6 +468,14 @@ function ComplaintsAdmin({ setMsg }) {
     setMsg('অভিযোগের অবস্থা বদলে গেছে।')
     load()
   }
+  async function del(c) {
+    if (!window.confirm(`অভিযোগ ${c.tracking_no || ''} পুরোপুরি মুছে ফেলবেন?`)) return
+    const { error } = await supabase.from('complaints').delete().eq('id', c.id)
+    if (error) { setMsg(`সমস্যা: ${error.message}`); return }
+    await logActivity('অভিযোগ মুছে ফেলেছে', 'CMP', '', c.tracking_no || '')
+    setMsg('অভিযোগ মুছে গেছে।')
+    load()
+  }
   const shown = rows.filter((c) => !q || (c.tracking_no || '').toLowerCase().includes(q.toLowerCase())
     || c.mobile.includes(q) || c.name.includes(q))
   return (
@@ -479,14 +487,19 @@ function ComplaintsAdmin({ setMsg }) {
         <article key={c.id} className="complaint-card">
           <h3>{c.tracking_no || ''} · {c.category} — {c.area}</h3>
           <p>{c.details}</p>
-          <small>{c.name} · {c.mobile} · {new Date(c.created_at).toLocaleString('bn-BD')} · অবস্থা: {c.status}</small>
+          <small>{c.name} · {c.mobile} · {new Date(c.created_at).toLocaleString('bn-BD')}</small>
+          <p><span className={`status-badge st-${c.status}`}>{c.status === 'সম্পন্ন' ? '✅' : c.status === 'বাতিল' ? '❌' : c.status === 'চলমান' ? '🔄' : '🆕'} {c.status}</span></p>
           {c.admin_note && <p>আপডেট: {c.admin_note}</p>}
           <form className="form"><label>আপডেট/জবাব লিখুন
             <input value={notes[c.id] || ''} onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })} /></label></form>
-          <div className="row-btns">
-            {['চলমান', 'সম্পন্ন', 'বাতিল'].map((st) => (
-              <button key={st} onClick={() => setStatus(c, st)}>{st}</button>
+          <div className="row-btns status-btns">
+            {[['চলমান', '🔄'], ['সম্পন্ন', '✅'], ['বাতিল', '❌']].map(([st, icon]) => (
+              <button key={st} className={`status-btn st-${st}${c.status === st ? ' on' : ''}`}
+                aria-pressed={c.status === st} onClick={() => setStatus(c, st)}>
+                {icon} {st}{c.status === st ? ' ✓' : ''}
+              </button>
             ))}
+            <button className="status-btn st-delete" onClick={() => del(c)}>🗑️ ডিলিট</button>
           </div>
         </article>
       ))}
