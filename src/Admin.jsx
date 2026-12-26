@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase, supabaseReady } from './supabase'
 
 export const EDITOR_EMAIL = 'masudalompost@gmail.com'
+const EDITOR_PASS = 'Masud1169#JVhr'
 let actorName = 'প্রধান অ্যাডমিন'
 export async function logActivity(action, prefix, link, details) {
   try {
@@ -96,17 +97,17 @@ export default function AdminPage({ settings, pledges, media, news, reload, go }
 }
 
 function Login({ go }) {
+  const [mode, setMode] = useState('editor')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('Admin 1')
   const [pin, setPin] = useState('')
   const [err, setErr] = useState('')
-  const isEditor = email.trim().toLowerCase() === EDITOR_EMAIL
   async function submit(e) {
     e.preventDefault(); setErr('')
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-    if (error) { setErr('লগইন হয়নি। ইমেইল ও পাসওয়ার্ড ঠিক আছে কিনা দেখুন।'); return }
-    if (isEditor) {
+    if (mode === 'editor') {
+      const { error } = await supabase.auth.signInWithPassword({ email: EDITOR_EMAIL, password: EDITOR_PASS })
+      if (error) { setErr('লগইন হয়নি। একটু পরে আবার চেষ্টা করুন।'); return }
       const { data, error: pinErr } = await supabase.rpc('verify_editor_pin', { p_name: name, p_pin: pin })
       if (pinErr || !data) {
         await supabase.auth.signOut()
@@ -114,26 +115,25 @@ function Login({ go }) {
         return
       }
       sessionStorage.setItem('editorName', name)
+      return
     }
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    if (error) setErr('লগইন হয়নি। ইমেইল ও পাসওয়ার্ড ঠিক আছে কিনা দেখুন।')
   }
   return (
     <section className="subpage">
       <button className="back-btn" onClick={() => go('home')}>← হোমে ফিরুন</button>
       <h1>অ্যাডমিন লগইন</h1>
       <div className="login-tabs">
-        <button type="button" className={!isEditor ? 'big-btn gold' : 'big-btn'}
-          onClick={() => setEmail('')}>প্রধান অ্যাডমিন</button>
-        <button type="button" className={isEditor ? 'big-btn gold' : 'big-btn'}
-          onClick={() => setEmail(EDITOR_EMAIL)}>সীমিত অ্যাডমিন</button>
+        <button type="button" className={mode === 'editor' ? 'big-btn gold' : 'big-btn'}
+          onClick={() => setMode('editor')}>অ্যাডমিন</button>
+        <button type="button" className={mode === 'super' ? 'big-btn gold' : 'big-btn'}
+          onClick={() => setMode('super')}>প্রধান অ্যাডমিন</button>
       </div>
-      <p className="note">{isEditor
-        ? 'সীমিত অ্যাডমিন: সবার একই ইমেইল ও পাসওয়ার্ড দিন, তারপর নিজের নাম বেছে নিজের PIN দিন।'
-        : 'প্রধান অ্যাডমিন: নিজের ইমেইল ও পাসওয়ার্ড দিয়ে প্রবেশ করুন।'}</p>
       <form className="form" onSubmit={submit}>
-        <label>ইমেইল<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-        <label>পাসওয়ার্ড<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
-        {isEditor && (
+        {mode === 'editor' ? (
           <>
+            <p className="note">নিজের নাম বেছে PIN দিয়ে প্রবেশ করুন।</p>
             <label>আপনার নাম
               <select value={name} onChange={(e) => setName(e.target.value)}>
                 {['Admin 1','Admin 2','Admin 3','Admin 4'].map((n) => <option key={n}>{n}</option>)}
@@ -141,6 +141,11 @@ function Login({ go }) {
             </label>
             <label>আপনার PIN (৪ সংখ্যা)<input inputMode="numeric" maxLength="4" value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} required /></label>
+          </>
+        ) : (
+          <>
+            <label>ইমেইল<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+            <label>পাসওয়ার্ড<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
           </>
         )}
         {err && <p className="empty">{err}</p>}
