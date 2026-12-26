@@ -359,3 +359,22 @@ main > .big-btn, .home-actions .big-btn { margin-left: 14px; margin-right: 14px;
   .reveal { opacity: 1; transform: none; transition: none; }
   .hero-text, .hero-photo-wrap, .hero .big-btn, .hero blockquote { animation: none; }
 }
+.follow-row { margin-top: 4px !important; font-size: 15px; }
+.vote-step {
+  display: flex; gap: 16px; align-items: center; background: #fff;
+  border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin: 12px 0;
+  box-shadow: 0 6px 18px rgba(10,22,51,.06); animation: riseIn .55s ease both;
+}
+.vote-step h3 { margin: 0 0 4px; color: var(--navy); font-size: 20px; }
+.vote-step p { margin: 0; color: var(--ink); }
+.vote-anim {
+  flex: 0 0 76px; width: 76px; height: 76px; border-radius: 20px; display: grid; place-items: center;
+  background: linear-gradient(150deg, var(--navy), var(--navy-2));
+  border: 2px solid rgba(217,169,59,.6); overflow: hidden;
+}
+.vote-anim span { font-size: 38px; animation: voteBounce 1.8s ease-in-out infinite; }
+@keyframes voteBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-7px) scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) { .vote-anim span, .vote-step { animation: none; } }

@@ -88,6 +88,7 @@ export default function App() {
         )}
         {page === 'slip' && <SlipPage s={settings} go={go} />}
         {page === 'complaint' && <ComplaintPage go={go} />}
+        {page === 'vote-rules' && <VoteRulesPage go={go} />}
         {page === 'photos' && <GalleryPage title="সমাবেশের ছবি" items={photos} go={go} />}
         {page === 'videos' && <GalleryPage title="সমাবেশের ভিডিও" items={videos} go={go} video />}
         {page === 'pledges' && <PledgesPage pledges={pledges} go={go} />}
@@ -143,6 +144,10 @@ function Home({ s, pledges, photos, videos, news, go }) {
           <button className="big-btn outline" onClick={() => go('complaint')}>
             💬 অভিযোগ জানান
             <small>এলাকার যেকোনো সমস্যা জানান</small>
+          </button>
+          <button className="big-btn outline" onClick={() => go('vote-rules')}>
+            🗳️ ভোট দেওয়ার নিয়ম
+            <small>ধাপে ধাপে সহজ করে দেখুন</small>
           </button>
         </div>
         <div className="hero-photo-wrap">
@@ -537,6 +542,33 @@ function ComplaintPage({ go }) {
   )
 }
 
+function VoteRulesPage({ go }) {
+  const steps = [
+    ['🪪', 'ভোটার স্লিপ ও NID নিন', 'ভোটের দিন ভোটার স্লিপ আর জাতীয় পরিচয়পত্র (NID) সাথে নিয়ে নিজের ভোটকেন্দ্রে যান।'],
+    ['🚶', 'লাইনে দাঁড়ান', 'কেন্দ্রে পৌঁছে শান্তভাবে লাইনে দাঁড়ান। কর্মকর্তাদের নির্দেশনা মেনে চলুন।'],
+    ['✅', 'পরিচয় যাচাই', 'কর্মকর্তা আপনার নাম ও পরিচয় যাচাই করবেন। নাম মিললে স্বাক্ষর বা টিপসই দিতে হতে পারে।'],
+    ['📄', 'ব্যালট পেপার নিন', 'যাচাই শেষে ব্যালট পেপার বুঝে নিন। ব্যালটে কোনো দাগ বা ছেঁড়া থাকলে সাথে সাথে কর্মকর্তাকে জানান।'],
+    ['🗳️', 'গোপন বুথে সিল দিন', 'গোপন বুথে গিয়ে আপনার পছন্দের প্রার্থীর প্রতীকের পাশের ঘরে স্পষ্ট করে সিল দিন। একটি ব্যালটে একটিই সিল দেবেন।'],
+    ['📦', 'ভাঁজ করে বাক্সে ফেলুন', 'সিল দেওয়ার পর ব্যালটটি ভাঁজ করে নির্দিষ্ট ব্যালট বাক্সে ফেলুন।'],
+    ['☝️', 'আঙুলে কালি', 'ভোট শেষে আঙুলে অমোচনীয় কালি দেওয়া হবে। এরপর শান্তভাবে কেন্দ্র ত্যাগ করুন।'],
+  ]
+  return (
+    <SubPage title="ভোট দেওয়ার নিয়ম" go={go}>
+      <p className="note">ধাপে ধাপে সহজ নিয়ম — প্রতিটি ধাপের পাশে ছবি দেখে বুঝে নিন।</p>
+      {steps.map(([icon, title, body], i) => (
+        <article key={title} className="vote-step" style={{ animationDelay: `${i * 0.12}s` }}>
+          <div className="vote-anim" aria-hidden="true"><span>{icon}</span></div>
+          <div>
+            <h3>{bn(i + 1)}. {title}</h3>
+            <p>{body}</p>
+          </div>
+        </article>
+      ))}
+      <p className="empty">মনে রাখবেন: ভোট আপনার অধিকার। কেউ জোর করে ভোট চাইলে বা বাধা দিলে কেন্দ্রের দায়িত্বপ্রাপ্ত কর্মকর্তাকে জানান।</p>
+    </SubPage>
+  )
+}
+
 function VisitorStats() {
   const [stats, setStats] = useState(null)
   const [shown, setShown] = useState({ total: 0, today: 0 })
@@ -586,13 +618,13 @@ function Footer({ s, go }) {
       <div className="creator">
         <img src={s.creatorPhoto} alt={s.creatorName} />
         <div>
-          <p>ওয়েবসাইট তৈরি করেছেন</p>
-          <strong>
-            {s.creatorName}{' '}
-            {s.creatorFacebook && (
+          <p>Design and developed by</p>
+          <strong>{s.creatorName}</strong>
+          {s.creatorFacebook && (
+            <p className="follow-row">আমাকে ফলো করুন{' '}
               <a className="fb-link" href={s.creatorFacebook} target="_blank" rel="noreferrer" aria-label="Facebook">f</a>
-            )}
-          </strong>
+            </p>
+          )}
         </div>
       </div>
       <p className="disclaimer">এটি প্রার্থীর ব্যক্তিগত প্রচারণা ওয়েবসাইট; সরকারি ওয়েবসাইট নয়।</p>
