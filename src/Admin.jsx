@@ -120,6 +120,15 @@ function Login({ go }) {
     <section className="subpage">
       <button className="back-btn" onClick={() => go('home')}>← হোমে ফিরুন</button>
       <h1>অ্যাডমিন লগইন</h1>
+      <div className="login-tabs">
+        <button type="button" className={!isEditor ? 'big-btn gold' : 'big-btn'}
+          onClick={() => setEmail('')}>প্রধান অ্যাডমিন</button>
+        <button type="button" className={isEditor ? 'big-btn gold' : 'big-btn'}
+          onClick={() => setEmail(EDITOR_EMAIL)}>সীমিত অ্যাডমিন</button>
+      </div>
+      <p className="note">{isEditor
+        ? 'সীমিত অ্যাডমিন: সবার একই ইমেইল ও পাসওয়ার্ড দিন, তারপর নিজের নাম বেছে নিজের PIN দিন।'
+        : 'প্রধান অ্যাডমিন: নিজের ইমেইল ও পাসওয়ার্ড দিয়ে প্রবেশ করুন।'}</p>
       <form className="form" onSubmit={submit}>
         <label>ইমেইল<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label>পাসওয়ার্ড<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
