@@ -379,3 +379,11 @@ main > .big-btn, .home-actions .big-btn { margin-left: 14px; margin-right: 14px;
 }
 @media (prefers-reduced-motion: reduce) { .vote-anim span, .vote-step { animation: none; } }
 .map-btn { text-align: center; text-decoration: none; }
+.pledge-icon {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; margin-right: 8px;
+  font-size: 22px; vertical-align: middle; border-radius: 12px;
+  background: linear-gradient(150deg, var(--navy), var(--navy-2));
+  border: 1.5px solid rgba(217,169,59,.55);
+  animation: voteBounce 2.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .pledge-icon { animation: none; } }

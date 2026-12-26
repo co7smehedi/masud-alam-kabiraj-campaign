@@ -251,7 +251,7 @@ function PledgeList({ pledges }) {
     <div className="pledges">
       {pledges.map((p, i) => (
         <article key={i} className="pledge">
-          <h3>✓ {p.title}</h3>
+          <h3>{p.icon && <span className="pledge-icon" aria-hidden="true">{p.icon}</span>} {p.title}</h3>
           <p>{p.summary}</p>
           {open === i && <p className="pledge-detail">{p.detail}</p>}
           <button className="link-btn" onClick={() => setOpen(open === i ? -1 : i)}>
