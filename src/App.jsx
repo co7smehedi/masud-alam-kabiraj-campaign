@@ -66,6 +66,16 @@ export default function App() {
 
   useEffect(() => { loadData() }, [loadData])
 
+  useEffect(() => {
+    const els = document.querySelectorAll('.section, .pledge, .news-card, .card')
+    if (!('IntersectionObserver' in window)) return
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } })
+    }, { threshold: 0.08 })
+    els.forEach((el) => { el.classList.add('reveal'); io.observe(el) })
+    return () => io.disconnect()
+  }, [page, media, news])
+
   const photos = media.filter((x) => x.kind === 'photo')
   const videos = media.filter((x) => x.kind === 'video')
 
@@ -527,9 +537,52 @@ function ComplaintPage({ go }) {
   )
 }
 
+function VisitorStats() {
+  const [stats, setStats] = useState(null)
+  const [shown, setShown] = useState({ total: 0, today: 0 })
+  useEffect(() => {
+    if (!supabase) return
+    let alive = true
+    const load = async (count) => {
+      const { data } = await supabase.rpc(count ? 'increment_visit' : 'get_visits')
+      if (alive && data?.[0]) setStats(data[0])
+    }
+    const counted = sessionStorage.getItem('visitCounted')
+    load(!counted)
+    if (!counted) sessionStorage.setItem('visitCounted', '1')
+    const t = setInterval(() => load(false), 30000)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
+  useEffect(() => {
+    if (!stats) return
+    const from = { ...shown }
+    const start = performance.now()
+    let raf
+    const tick = (now) => {
+      const k = Math.min(1, (now - start) / 900)
+      setShown({
+        total: Math.round(from.total + (stats.total - from.total) * k),
+        today: Math.round(from.today + (stats.today - from.today) * k),
+      })
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stats])
+  if (!stats) return null
+  return (
+    <div className="visitor-stats">
+      <div><strong>{bn(shown.total)}</strong><small>মোট ভিজিটর</small></div>
+      <div><strong>{bn(shown.today)}</strong><small>আজকের ভিজিটর</small></div>
+    </div>
+  )
+}
+
 function Footer({ s, go }) {
   return (
     <footer className="footer">
+      <VisitorStats />
       <div className="creator">
         <img src={s.creatorPhoto} alt={s.creatorName} />
         <div>
