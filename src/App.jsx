@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase, supabaseReady } from './supabase'
 import { DEFAULT_SETTINGS, DEFAULT_PLEDGES, DEFAULT_MEDIA, DEFAULT_NEWS } from './defaults'
 import AdminPage from './Admin.jsx'
@@ -259,6 +260,22 @@ function VideoPlayer({ m, auto }) {
 
 function MediaGrid({ items, video }) {
   const [light, setLight] = useState(null)
+  useEffect(() => {
+    if (!light) return
+    const y = window.scrollY
+    const prev = document.body.style.cssText
+    document.body.style.position = 'fixed'
+    document.body.style.top = `-${y}px`
+    document.body.style.left = '0'
+    document.body.style.right = '0'
+    const esc = (e) => e.key === 'Escape' && setLight(null)
+    window.addEventListener('keydown', esc)
+    return () => {
+      document.body.style.cssText = prev
+      window.scrollTo(0, y)
+      window.removeEventListener('keydown', esc)
+    }
+  }, [light])
   if (!items.length) return <p className="empty">শীঘ্রই ছবি/ভিডিও যোগ করা হবে।</p>
   return (
     <>
@@ -274,15 +291,14 @@ function MediaGrid({ items, video }) {
           </figure>
         ))}
       </div>
-      {light && (
+      {light && createPortal(
         <div className="lightbox" onClick={() => setLight(null)}>
           <button className="lightbox-close" aria-label="বন্ধ করুন">✕</button>
           <div className="lightbox-inner" onClick={(e) => e.stopPropagation()}>
             {light.kind === 'video' ? <VideoPlayer m={light} auto /> : <img src={light.url} alt={light.title || ''} />}
             {light.title && <p>{light.title}</p>}
           </div>
-        </div>
-      )}
+        </div>, document.body)}
     </>
   )
 }

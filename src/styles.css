@@ -200,3 +200,34 @@ img { max-width: 100%; }
 .lightbox-close { position: absolute; top: 14px; right: 16px; width: 48px; height: 48px; border-radius: 50%; font-size: 22px; background: var(--navy-2); color: var(--ivory); border: 1.5px solid var(--gold); }
 .tracking-box { background: var(--ivory); color: var(--ink); border-radius: 16px; padding: 20px; font-size: 20px; text-align: center; }
 .tracking-box strong { font-size: 32px; letter-spacing: .04em; }
+
+/* Smooth professional motion */
+html { scroll-behavior: smooth; }
+.page-anim { animation: pageIn .5s cubic-bezier(.22,.8,.3,1) both; }
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+section, .pledge, .news-card, .media-item { animation: riseIn .55s cubic-bezier(.22,.8,.3,1) both; }
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+button, a { transition: transform .18s ease, background-color .25s ease, color .25s ease, box-shadow .25s ease, opacity .25s ease; }
+button:active { transform: scale(.97); }
+.media-thumb { overflow: hidden; }
+.media-thumb img { transition: transform .45s cubic-bezier(.22,.8,.3,1); }
+.media-thumb:hover img, .media-thumb:focus-visible img { transform: scale(1.04); }
+.pledge-detail { animation: riseIn .4s ease both; }
+.lightbox { z-index: 999; animation: fadeIn .25s ease both; }
+.lightbox-inner { animation: zoomIn .35s cubic-bezier(.22,.8,.3,1) both; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes zoomIn {
+  from { opacity: 0; transform: scale(.94) translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .page-anim, section, .pledge, .news-card, .media-item, .lightbox, .lightbox-inner { animation: none; }
+  button, a, .media-thumb img { transition: none; }
+}
