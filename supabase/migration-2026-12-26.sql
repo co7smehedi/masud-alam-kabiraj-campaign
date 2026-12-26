@@ -184,7 +184,7 @@ create policy complaints_admin_update on public.complaints
   for update using (public.can_edit_content()) with check (public.can_edit_content());
 drop policy if exists complaints_admin_delete on public.complaints;
 create policy complaints_admin_delete on public.complaints
-  for delete using (public.is_super());
+  for delete using (public.can_edit_content());
 
 -- settings ও voters: শুধু প্রধান অ্যাডমিন (is_admin এখন super)
 drop policy if exists settings_admin_write on public.settings;
