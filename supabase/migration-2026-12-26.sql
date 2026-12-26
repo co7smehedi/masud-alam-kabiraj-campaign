@@ -253,14 +253,14 @@ begin
   insert into public.site_visits (day, count) values (current_date, 1)
   on conflict (day) do update set count = public.site_visits.count + 1;
   return query select
-    (select coalesce(sum(count), 0) from public.site_visits),
-    (select coalesce(count, 0) from public.site_visits where day = current_date);
+    (select coalesce(sum(count), 0)::bigint from public.site_visits),
+    (select coalesce((select count from public.site_visits where day = current_date), 0)::bigint);
 end $$;
 create or replace function public.get_visits()
 returns table (total bigint, today bigint)
 language sql stable security definer set search_path = public as $$
-  select (select coalesce(sum(count), 0) from public.site_visits),
-         (select coalesce(count, 0) from public.site_visits where day = current_date);
+  select (select coalesce(sum(count), 0)::bigint from public.site_visits),
+         (select coalesce((select count from public.site_visits where day = current_date), 0)::bigint);
 $$;
 grant execute on function public.increment_visit() to anon, authenticated;
 grant execute on function public.get_visits() to anon, authenticated;
