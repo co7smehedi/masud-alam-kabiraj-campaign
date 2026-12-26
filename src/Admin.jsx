@@ -1,0 +1,381 @@
+import { useEffect, useState } from 'react'
+import { supabase, supabaseReady } from './supabase'
+
+export default function AdminPage({ settings, pledges, media, news, reload, go }) {
+  const [user, setUser] = useState(null)
+  const [tab, setTab] = useState('photos-home')
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getUser().then(({ data }) => setUser(data.user))
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setUser(session?.user || null))
+    return () => sub.subscription.unsubscribe()
+  }, [])
+
+  if (!supabaseReady) {
+    return (
+      <section className="subpage">
+        <button className="back-btn" onClick={() => go('home')}>← হোমে ফিরুন</button>
+        <h1>অ্যাডমিন প্যানেল</h1>
+        <p className="empty">Supabase এখনো যুক্ত হয়নি। README-এর ধাপ অনুযায়ী Supabase প্রকল্প তৈরি করে Vercel-এ
+          VITE_SUPABASE_URL ও VITE_SUPABASE_ANON_KEY বসালেই অ্যাডমিন লগইন চালু হবে।</p>
+      </section>
+    )
+  }
+  if (!user) return <Login go={go} />
+
+  const tabs = [
+    ['photos-home', 'হোমের ছবি'],
+    ['campaign-photos', 'প্রচারণার ছবি'],
+    ['campaign-videos', 'প্রচারণার ভিডিও'],
+    ['media-list', 'মিডিয়া তালিকা'],
+    ['pledges', 'অঙ্গীকার'],
+    ['settings', 'নির্বাচন ও যোগাযোগ'],
+    ['news', 'সংবাদ'],
+    ['complaints', 'অভিযোগ'],
+    ['voters', 'ভোটার তালিকা'],
+  ]
+
+  return (
+    <section className="subpage admin">
+      <button className="back-btn" onClick={() => go('home')}>← হোমে ফিরুন</button>
+      <h1>অ্যাডমিন প্যানেল</h1>
+      <p className="note">লগইন: {user.email}{' '}
+        <button className="link-btn" onClick={() => supabase.auth.signOut()}>লগআউট</button>
+      </p>
+      {msg && <p className="success">{msg}</p>}
+      <div className="admin-tabs">
+        {tabs.map(([k, label]) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </div>
+      {tab === 'photos-home' && <HomePhotos settings={settings} reload={reload} setMsg={setMsg} />}
+      {tab === 'campaign-photos' && <UploadMedia kind="photo" reload={reload} setMsg={setMsg} />}
+      {tab === 'campaign-videos' && <UploadMedia kind="video" reload={reload} setMsg={setMsg} />}
+      {tab === 'media-list' && <MediaList media={media} reload={reload} setMsg={setMsg} />}
+      {tab === 'pledges' && <PledgesEditor pledges={pledges} reload={reload} setMsg={setMsg} />}
+      {tab === 'settings' && <SettingsEditor settings={settings} reload={reload} setMsg={setMsg} />}
+      {tab === 'news' && <NewsEditor news={news} reload={reload} setMsg={setMsg} />}
+      {tab === 'complaints' && <ComplaintsAdmin setMsg={setMsg} />}
+      {tab === 'voters' && <VotersAdmin setMsg={setMsg} />}
+    </section>
+  )
+}
+
+function Login({ go }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [err, setErr] = useState('')
+  async function submit(e) {
+    e.preventDefault()
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) setErr('লগইন হয়নি। ইমেইল ও পাসওয়ার্ড ঠিক আছে কিনা দেখুন।')
+  }
+  return (
+    <section className="subpage">
+      <button className="back-btn" onClick={() => go('home')}>← হোমে ফিরুন</button>
+      <h1>অ্যাডমিন লগইন</h1>
+      <form className="form" onSubmit={submit}>
+        <label>ইমেইল<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+        <label>পাসওয়ার্ড<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+        {err && <p className="empty">{err}</p>}
+        <button className="big-btn gold" type="submit">প্রবেশ করুন</button>
+      </form>
+    </section>
+  )
+}
+
+async function uploadFile(file, folder) {
+  const ext = file.name.split('.').pop()
+  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+  const { error } = await supabase.storage.from('site-media').upload(path, file)
+  if (error) throw error
+  return supabase.storage.from('site-media').getPublicUrl(path).data.publicUrl
+}
+
+async function saveSetting(key, value) {
+  const { error } = await supabase.from('settings').upsert({ key, value })
+  if (error) throw error
+}
+
+function HomePhotos({ settings, reload, setMsg }) {
+  const fields = [
+    ['heroPhoto', 'হোমের বড় ছবি'],
+    ['profilePhoto', 'উপরের গোল প্রোফাইল ছবি'],
+    ['symbolImage', 'প্রতীকের ছবি'],
+    ['contactPhoto', 'যোগাযোগের ছবি (রাসেল কবিরাজ)'],
+    ['creatorPhoto', 'ক্রিয়েটরের ছবি'],
+  ]
+  async function change(key, file) {
+    try {
+      const url = await uploadFile(file, 'site')
+      await saveSetting('site', { ...settings, [key]: url })
+      setMsg('ছবি বদলে গেছে।')
+      reload()
+    } catch (e) { setMsg(`সমস্যা: ${e.message}`) }
+  }
+  return (
+    <div className="admin-box">
+      {fields.map(([key, label]) => (
+        <label key={key} className="upload-row">
+          <span>{label}</span>
+          {settings[key] && <img className="thumb" src={settings[key]} alt="" />}
+          <input type="file" accept="image/*" onChange={(e) => e.target.files[0] && change(key, e.target.files[0])} />
+        </label>
+      ))}
+    </div>
+  )
+}
+
+function UploadMedia({ kind, reload, setMsg }) {
+  const [form, setForm] = useState({ title: '', place: '', date: '', category: 'rally', link: '' })
+  const [file, setFile] = useState(null)
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  async function submit(e) {
+    e.preventDefault()
+    try {
+      const url = form.link.trim() || (file ? await uploadFile(file, kind) : '')
+      if (!url) return setMsg('ছবি/ভিডিও ফাইল বা লিংক দিন।')
+      const { error } = await supabase.from('media_items').insert({
+        kind, category: form.category, title: form.title, place: form.place,
+        date: form.date || null, url, visible: true,
+      })
+      if (error) throw error
+      setMsg('আপলোড হয়ে গেছে।')
+      setForm({ title: '', place: '', date: '', category: 'rally', link: '' })
+      setFile(null)
+      reload()
+    } catch (err) { setMsg(`সমস্যা: ${err.message}`) }
+  }
+  return (
+    <form className="form admin-box" onSubmit={submit}>
+      <label>বিভাগ
+        <select value={form.category} onChange={set('category')}>
+          <option value="rally">সমাবেশ</option>
+          <option value="campaign">প্রচারণা</option>
+          <option value="general">সাধারণ</option>
+        </select>
+      </label>
+      <label>শিরোনাম<input value={form.title} onChange={set('title')} /></label>
+      <label>জায়গা<input value={form.place} onChange={set('place')} /></label>
+      <label>তারিখ<input type="date" value={form.date} onChange={set('date')} /></label>
+      <label>ফাইল বাছুন<input type="file" accept={kind === 'photo' ? 'image/*' : 'video/*'}
+        onChange={(e) => setFile(e.target.files[0])} /></label>
+      <label>অথবা লিংক (বড় ভিডিওর জন্য YouTube/Facebook লিংক)
+        <input value={form.link} onChange={set('link')} placeholder="https://…" /></label>
+      <button className="big-btn gold" type="submit">আপলোড করুন</button>
+    </form>
+  )
+}
+
+function MediaList({ media, reload, setMsg }) {
+  async function act(id, patch) {
+    const { error } = patch === 'delete'
+      ? await supabase.from('media_items').delete().eq('id', id)
+      : await supabase.from('media_items').update(patch).eq('id', id)
+    if (error) setMsg(`সমস্যা: ${error.message}`)
+    else { setMsg('হয়ে গেছে।'); reload() }
+  }
+  const rows = media.filter((m) => !String(m.id).startsWith('seed-'))
+  if (!rows.length) return <p className="empty">অ্যাডমিন থেকে এখনো কিছু আপলোড হয়নি।</p>
+  return (
+    <div className="admin-box">
+      {rows.map((m) => (
+        <div key={m.id} className="admin-row">
+          <span>{m.kind === 'photo' ? '📷' : '🎥'} {m.title || '(শিরোনাম নেই)'} · {m.category}</span>
+          <button onClick={() => act(m.id, { visible: !m.visible })}>{m.visible ? 'লুকান' : 'দেখান'}</button>
+          <button onClick={() => act(m.id, 'delete')}>মুছুন</button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function PledgesEditor({ pledges, reload, setMsg }) {
+  const [list, setList] = useState(pledges)
+  const set = (i, k) => (e) => setList(list.map((p, j) => (j === i ? { ...p, [k]: e.target.value } : p)))
+  async function save() {
+    try { await saveSetting('pledges', list); setMsg('অঙ্গীকার সংরক্ষণ হয়েছে।'); reload() }
+    catch (e) { setMsg(`সমস্যা: ${e.message}`) }
+  }
+  return (
+    <div className="admin-box">
+      {list.map((p, i) => (
+        <div key={i} className="form pledge-edit">
+          <label>শিরোনাম<input value={p.title} onChange={set(i, 'title')} /></label>
+          <label>সংক্ষেপ<textarea rows="2" value={p.summary} onChange={set(i, 'summary')} /></label>
+          <label>বিস্তারিত<textarea rows="4" value={p.detail} onChange={set(i, 'detail')} /></label>
+          <button className="link-btn" onClick={() => setList(list.filter((_, j) => j !== i))}>এই অঙ্গীকার মুছুন</button>
+        </div>
+      ))}
+      <button className="link-btn" onClick={() => setList([...list, { title: '', summary: '', detail: '' }])}>+ নতুন অঙ্গীকার</button>
+      <button className="big-btn gold" onClick={save}>সংরক্ষণ করুন</button>
+    </div>
+  )
+}
+
+const SETTING_FIELDS = [
+  ['candidateName', 'প্রার্থীর নাম'], ['candidateTitle', 'পরিচয় (শিক্ষক | সমাজ সেবক)'],
+  ['post', 'পদ'], ['ward', 'ওয়ার্ড'], ['union', 'ইউনিয়ন'], ['area', 'এলাকা'],
+  ['slogan', 'স্লোগান'], ['symbolName', 'প্রতীকের নাম'],
+  ['electionDate', 'ভোটের তারিখ (YYYY-MM-DD)'], ['electionTime', 'ভোটের সময়'],
+  ['pollingCentre', 'কেন্দ্রের নাম'],
+  ['contactName', 'যোগাযোগের নাম'], ['contactRole', 'যোগাযোগের পরিচয়'],
+  ['phone', 'মোবাইল নম্বর'], ['whatsapp', 'WhatsApp নম্বর (দেশের কোডসহ)'], ['email', 'ইমেইল'],
+  ['creatorName', 'ক্রিয়েটরের নাম'], ['creatorFacebook', 'ক্রিয়েটরের Facebook লিংক'],
+  ['resultsText', 'ফলাফলের লেখা'],
+]
+
+function SettingsEditor({ settings, reload, setMsg }) {
+  const [form, setForm] = useState(settings)
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  async function save(e) {
+    e.preventDefault()
+    try { await saveSetting('site', form); setMsg('সংরক্ষণ হয়েছে।'); reload() }
+    catch (err) { setMsg(`সমস্যা: ${err.message}`) }
+  }
+  return (
+    <form className="form admin-box" onSubmit={save}>
+      {SETTING_FIELDS.map(([k, label]) => (
+        <label key={k}>{label}<input value={form[k] ?? ''} onChange={set(k)} /></label>
+      ))}
+      <label>প্রার্থীর পরিচিতি<textarea rows="5" value={form.intro ?? ''} onChange={set('intro')} /></label>
+      <label className="check">
+        <input type="checkbox" checked={Boolean(form.symbolConfirmed)}
+          onChange={(e) => setForm({ ...form, symbolConfirmed: e.target.checked })} />
+        প্রতীক নিশ্চিত হয়েছে
+      </label>
+      <button className="big-btn gold" type="submit">সংরক্ষণ করুন</button>
+    </form>
+  )
+}
+
+function NewsEditor({ news, reload, setMsg }) {
+  const [form, setForm] = useState({ title: '', body: '' })
+  async function submit(e) {
+    e.preventDefault()
+    const { error } = await supabase.from('news_posts').insert({ ...form, visible: true })
+    if (error) setMsg(`সমস্যা: ${error.message}`)
+    else { setMsg('সংবাদ প্রকাশ হয়েছে।'); setForm({ title: '', body: '' }); reload() }
+  }
+  async function del(id) {
+    await supabase.from('news_posts').delete().eq('id', id)
+    reload()
+  }
+  return (
+    <div className="admin-box">
+      <form className="form" onSubmit={submit}>
+        <label>শিরোনাম<input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></label>
+        <label>বিস্তারিত<textarea rows="4" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} required /></label>
+        <button className="big-btn gold" type="submit">প্রকাশ করুন</button>
+      </form>
+      {news.map((n) => (
+        <div key={n.id} className="admin-row"><span>{n.title}</span>
+          <button onClick={() => del(n.id)}>মুছুন</button></div>
+      ))}
+    </div>
+  )
+}
+
+function ComplaintsAdmin({ setMsg }) {
+  const [rows, setRows] = useState([])
+  const load = async () => {
+    const { data, error } = await supabase.from('complaints').select('*').order('created_at', { ascending: false })
+    if (error) setMsg(`সমস্যা: ${error.message}`)
+    else setRows(data || [])
+  }
+  useEffect(() => { load() }, [])
+  async function setStatus(id, status) {
+    await supabase.from('complaints').update({ status }).eq('id', id)
+    load()
+  }
+  if (!rows.length) return <p className="empty">এখনো কোনো অভিযোগ আসেনি।</p>
+  return (
+    <div className="admin-box">
+      {rows.map((c) => (
+        <article key={c.id} className="complaint-card">
+          <h3>{c.category} — {c.area}</h3>
+          <p>{c.details}</p>
+          <small>{c.name} · {c.mobile} · {new Date(c.created_at).toLocaleString('bn-BD')} · অবস্থা: {c.status}</small>
+          <div className="row-btns">
+            <button onClick={() => setStatus(c.id, 'পড়া হয়েছে')}>পড়া হয়েছে</button>
+            <button onClick={() => setStatus(c.id, 'সমাধান হয়েছে')}>সমাধান হয়েছে</button>
+          </div>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function VotersAdmin({ setMsg }) {
+  const [count, setCount] = useState(null)
+  const [form, setForm] = useState({ name: '', dob: '', nid: '', voter_no: '', centre: '', ward: '২ নং ওয়ার্ড' })
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+
+  const loadCount = async () => {
+    const { count: c } = await supabase.from('voters').select('*', { count: 'exact', head: true })
+    setCount(c)
+  }
+  useEffect(() => { loadCount() }, [])
+
+  async function addOne(e) {
+    e.preventDefault()
+    const { error } = await supabase.from('voters').insert({ ...form, dob: form.dob || null })
+    if (error) setMsg(`সমস্যা: ${error.message}`)
+    else {
+      setMsg('ভোটার যোগ হয়েছে।')
+      setForm({ name: '', dob: '', nid: '', voter_no: '', centre: '', ward: '২ নং ওয়ার্ড' })
+      loadCount()
+    }
+  }
+
+  async function importCsv(file) {
+    const text = await file.text()
+    const lines = text.split(/\r?\n/).filter(Boolean)
+    const head = lines[0].split(',').map((h) => h.trim().toLowerCase())
+    const idx = (names) => head.findIndex((h) => names.includes(h))
+    const cols = {
+      name: idx(['name', 'নাম']), dob: idx(['dob', 'জন্মতারিখ']),
+      nid: idx(['nid', 'এনআইডি']), voter_no: idx(['voter_no', 'slip', 'স্লিপ']),
+      centre: idx(['centre', 'center', 'কেন্দ্র']), ward: idx(['ward', 'ওয়ার্ড']),
+    }
+    const rows = lines.slice(1).map((line) => {
+      const cells = line.split(',').map((c) => c.trim())
+      const get = (k) => (cols[k] >= 0 ? cells[cols[k]] || '' : '')
+      return {
+        name: get('name'), dob: get('dob') || null, nid: get('nid'),
+        voter_no: get('voter_no'), centre: get('centre'), ward: get('ward') || '২ নং ওয়ার্ড',
+      }
+    }).filter((r) => r.name)
+    let ok = 0
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await supabase.from('voters').insert(rows.slice(i, i + 500))
+      if (error) { setMsg(`সমস্যা: ${error.message}`); break }
+      ok += Math.min(500, rows.length - i)
+    }
+    setMsg(`${ok} জন ভোটারের তথ্য যোগ হয়েছে।`)
+    loadCount()
+  }
+
+  return (
+    <div className="admin-box">
+      <p>মোট ভোটার তথ্য: {count === null ? '…' : count} জন</p>
+      <p className="note">CSV ফাইলের প্রথম লাইনে কলামের নাম থাকতে হবে: name,dob,nid,voter_no,centre,ward
+        (dob ফরম্যাট YYYY-MM-DD)। NID তথ্য সংবেদনশীল — শুধু প্রয়োজনীয় তথ্যই তুলুন।</p>
+      <label className="upload-row"><span>CSV ফাইল থেকে ভোটার তালিকা তুলুন</span>
+        <input type="file" accept=".csv" onChange={(e) => e.target.files[0] && importCsv(e.target.files[0])} />
+      </label>
+      <form className="form" onSubmit={addOne}>
+        <h3>একজন করে যোগ করুন</h3>
+        <label>নাম<input value={form.name} onChange={set('name')} required /></label>
+        <label>জন্মতারিখ<input type="date" value={form.dob} onChange={set('dob')} /></label>
+        <label>NID<input value={form.nid} onChange={set('nid')} /></label>
+        <label>ভোটার/স্লিপ নম্বর<input value={form.voter_no} onChange={set('voter_no')} /></label>
+        <label>কেন্দ্র<input value={form.centre} onChange={set('centre')} /></label>
+        <label>ওয়ার্ড<input value={form.ward} onChange={set('ward')} /></label>
+        <button className="big-btn gold" type="submit">যোগ করুন</button>
+      </form>
+    </div>
+  )
+}
