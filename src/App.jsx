@@ -139,7 +139,7 @@ function Home({ s, pledges, photos, videos, news, go }) {
           <p className="hero-intro">{s.intro}</p>
           <button className="big-btn gold" onClick={() => go('slip')}>
             🔍 ভোটার স্লিপ খুঁজুন
-            <small>স্লিপ নম্বর, নাম-জন্মতারিখ বা NID দিয়ে</small>
+            <small>নাম (বাংলা/ইংরেজি), ক্রমিক বা ভোটার নম্বর দিয়ে</small>
           </button>
           <button className="big-btn outline" onClick={() => go('complaint')}>
             💬 অভিযোগ জানান
@@ -419,7 +419,7 @@ function SlipPage({ s, go }) {
       </ol>
       <div className="tabs">
         <button className={mode === 'slip' ? 'on' : ''} onClick={() => setMode('slip')}>স্লিপ নম্বর</button>
-        <button className={mode === 'name' ? 'on' : ''} onClick={() => setMode('name')}>নাম + জন্মতারিখ</button>
+        <button className={mode === 'name' ? 'on' : ''} onClick={() => setMode('name')}>নাম দিয়ে</button>
         <button className={mode === 'nid' ? 'on' : ''} onClick={() => setMode('nid')}>NID নম্বর</button>
       </div>
       <form className="form" onSubmit={search}>
@@ -431,10 +431,10 @@ function SlipPage({ s, go }) {
         {mode === 'name' && (
           <>
             <label>আপনার নাম
-              <input value={form.name} onChange={set('name')} required placeholder="ভোটার তালিকার নাম" />
+              <input value={form.name} onChange={set('name')} required placeholder="বাংলা বা ইংরেজিতে নাম লিখুন" />
             </label>
-            <label>জন্মতারিখ
-              <input type="date" value={form.dob} onChange={set('dob')} required />
+            <label>জন্মতারিখ (না দিলেও চলবে)
+              <input type="date" value={form.dob} onChange={set('dob')} />
             </label>
           </>
         )}
@@ -454,8 +454,10 @@ function SlipPage({ s, go }) {
       {state.status === 'found' && state.rows.map((r, i) => (
         <article key={i} className="result-card">
           <h3>{r.name}</h3>
+          {r.serial ? <p>ক্রমিক নম্বর: {r.serial} ({r.gender === 'female' ? 'মহিলা' : 'পুরুষ'})</p> : null}
           <p>ভোটার নম্বর: {r.voter_no || '—'}</p>
-          <p>NID: {r.nid_masked || '—'}</p>
+          {r.father ? <p>পিতা: {r.father}</p> : null}
+          {r.mother ? <p>মাতা: {r.mother}</p> : null}
           <p>কেন্দ্র: {r.centre || s.pollingCentre || 'শীঘ্রই জানানো হবে'}</p>
           <p>ওয়ার্ড: {r.ward || s.ward}</p>
         </article>
