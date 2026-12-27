@@ -57,6 +57,8 @@ export default function AdminPage({ settings, pledges, media, news, reload, go }
     ['media-list', 'মিডিয়া তালিকা'],
     ['news', 'সংবাদ'],
     ['complaints', 'অভিযোগ'],
+    ['slip-give', '🪪 স্লিপ দেওয়া'],
+    ['slip-report', '📋 স্লিপ রিপোর্ট'],
   ]
   const tabs = isSuper ? [
     ['photos-home', 'হোমের ছবি'],
@@ -89,6 +91,8 @@ export default function AdminPage({ settings, pledges, media, news, reload, go }
       {tab === 'settings' && <SettingsEditor settings={settings} reload={reload} setMsg={setMsg} />}
       {tab === 'news' && <NewsEditor news={news} reload={reload} setMsg={setMsg} />}
       {tab === 'complaints' && <ComplaintsAdmin setMsg={setMsg} />}
+      {tab === 'slip-give' && <SlipGive setMsg={setMsg} />}
+      {tab === 'slip-report' && <SlipReport setMsg={setMsg} />}
       {tab === 'voters' && isSuper && <VotersAdmin setMsg={setMsg} />}
       {tab === 'admin-mgmt' && isSuper && <AdminMgmt setMsg={setMsg} />}
       {tab === 'report' && isSuper && <ActivityReport setMsg={setMsg} />}
@@ -575,6 +579,100 @@ function VotersAdmin({ setMsg }) {
         <label>ওয়ার্ড<input value={form.ward} onChange={set('ward')} /></label>
         <button className="big-btn gold" type="submit">যোগ করুন</button>
       </form>
+    </div>
+  )
+}
+
+function SlipGive({ setMsg }) {
+  const [q, setQ] = useState('')
+  const [rows, setRows] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [stats, setStats] = useState(null)
+  const loadStats = () => supabase.rpc('slip_report').then(({ data }) => setStats(data))
+  useEffect(() => { loadStats() }, [])
+  async function search(e) {
+    e.preventDefault(); setBusy(true)
+    const { data, error } = await supabase.rpc('admin_voter_search', { p_q: q.trim() })
+    setBusy(false)
+    if (error) setMsg('খুঁজতে সমস্যা হয়েছে।')
+    else setRows(data || [])
+  }
+  async function mark(r) {
+    const { error } = await supabase.rpc('mark_slip_given', { p_voter: r.id, p_by: actorName })
+    if (error) { setMsg('মার্ক করা যায়নি।'); return }
+    setRows(rows.map((x) => x.id === r.id ? { ...x, given_by: actorName, given_at: new Date().toISOString() } : x))
+    setMsg(`${r.name} — স্লিপ দেওয়া হয়েছে বলে মার্ক হলো।`); loadStats()
+  }
+  async function unmark(r) {
+    if (!window.confirm(`${r.name}-এর মার্ক তুলে দেবেন?`)) return
+    const { error } = await supabase.rpc('unmark_slip_given', { p_voter: r.id })
+    if (error) { setMsg('মার্ক তোলা যায়নি।'); return }
+    setRows(rows.map((x) => x.id === r.id ? { ...x, given_by: null, given_at: null } : x)); loadStats()
+  }
+  return (
+    <div>
+      <h2>🪪 স্লিপ দেওয়া</h2>
+      {stats && <p className="note">আজ দেওয়া হয়েছে: <b>{stats.today_given} জন</b> · মোট: <b>{stats.total_given} জন</b> / {stats.total_voters} ভোটার</p>}
+      <form className="form" onSubmit={search}>
+        <label>নাম (বাংলা/ইংরেজি), বাবার নাম, NID/ভোটার নম্বর বা ক্রমিক নম্বর
+          <input value={q} onChange={(e) => setQ(e.target.value)} required placeholder="যেকোনো একটা লিখুন" />
+        </label>
+        <button className="big-btn gold" type="submit" disabled={busy}>{busy ? 'খোঁজা হচ্ছে…' : 'খুঁজুন'}</button>
+      </form>
+      {rows && !rows.length && <p className="empty">কাউকে পাওয়া যায়নি।</p>}
+      {rows && rows.map((r) => (
+        <article key={r.id} className="result-card" style={r.given_by ? { opacity: 0.65 } : undefined}>
+          <h3>{r.name}</h3>
+          <p>ক্রমিক নম্বর: {r.serial} ({r.gender === 'female' ? 'মহিলা' : 'পুরুষ'}) · ভোটার নম্বর: {r.voter_no}</p>
+          <p>পিতা: {r.father || '—'} · মাতা: {r.mother || '—'}</p>
+          {r.given_by
+            ? <p>✔ দেওয়া হয়েছে · {r.given_by} · {new Date(r.given_at).toLocaleString('bn-BD')}{' '}
+                <button className="link-btn" onClick={() => unmark(r)}>মার্ক তুলুন</button></p>
+            : <button className="big-btn" style={{ background: '#1F7A55', color: '#fff' }} onClick={() => mark(r)}>✅ হয়েছে — স্লিপ দিয়েছি</button>}
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function SlipReport({ setMsg }) {
+  const [stats, setStats] = useState(null)
+  useEffect(() => {
+    supabase.rpc('slip_report').then(({ data, error }) => {
+      if (error) setMsg('রিপোর্ট আনতে সমস্যা হয়েছে।')
+      else setStats(data)
+    })
+  }, [])
+  if (!stats) return <p className="empty">লোড হচ্ছে…</p>
+  const pct = stats.total_voters ? Math.round((stats.total_given / stats.total_voters) * 100) : 0
+  const max = Math.max(1, ...(stats.by_admin || []).map((a) => a.count))
+  return (
+    <div>
+      <h2>📋 স্লিপ রিপোর্ট</h2>
+      <p className="note">মোট স্লিপ দেওয়া: <b>{stats.total_given} জন</b> / {stats.total_voters} ভোটার ({pct}%) · আজ: <b>{stats.today_given} জন</b></p>
+      <div style={{ background: '#E7EBF0', borderRadius: 8, height: 16, overflow: 'hidden', margin: '10px 0 18px' }}>
+        <div style={{ background: '#D9A93B', height: '100%', width: `${pct}%` }} />
+      </div>
+      <h3>অ্যাডমিন অনুযায়ী</h3>
+      {!(stats.by_admin || []).length && <p className="empty">এখনো কাউকে স্লিপ দেওয়া হয়নি।</p>}
+      {(stats.by_admin || []).map((a) => (
+        <div key={a.by} style={{ margin: '8px 0' }}>
+          <p style={{ margin: '0 0 4px' }}>{a.by} — <b>{a.count} জন</b></p>
+          <div style={{ background: '#E7EBF0', borderRadius: 6, height: 10, overflow: 'hidden' }}>
+            <div style={{ background: '#14264A', height: '100%', width: `${(a.count / max) * 100}%` }} />
+          </div>
+        </div>
+      ))}
+      <h3>সাম্প্রতিক দেওয়া হয়েছে</h3>
+      {!(stats.recent || []).length && <p className="empty">এখনো কিছু নেই।</p>}
+      {(stats.recent || []).map((r, i) => (
+        <article key={i} className="result-card">
+          <h3>{r.name}</h3>
+          <p>ক্রমিক: {r.serial} ({r.gender === 'female' ? 'মহিলা' : 'পুরুষ'}) · ভোটার নম্বর: {r.voter_no}</p>
+          <p>দিয়েছেন: {r.given_by} · {new Date(r.given_at).toLocaleString('bn-BD')}</p>
+        </article>
+      ))}
+      <p className="note">শুধু অ্যাডমিনদের জন্য — পাবলিক সাইটে দেখা যাবে না।</p>
     </div>
   )
 }
