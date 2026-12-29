@@ -636,6 +636,61 @@ function NewsPage({ news, comments, onComment, focusedId, go }) {
   )
 }
 
+
+const BN_MONTHS = {
+  'জানুয়ারি': 1, 'জানুয়ারি': 1, 'ফেব্রুয়ারি': 2, 'ফেব্রুয়ারি': 2, 'মার্চ': 3, 'এপ্রিল': 4,
+  'মে': 5, 'জুন': 6, 'জুলাই': 7, 'আগস্ট': 8, 'সেপ্টেম্বর': 9, 'অক্টোবর': 10, 'নভেম্বর': 11, 'ডিসেম্বর': 12,
+  january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7,
+  august: 8, september: 9, october: 10, november: 11, december: 12,
+}
+function parseDob(text) {
+  if (!text) return ''
+  let t = String(text).trim().toLowerCase()
+  t = t.replace(/[০-৯]/g, (d) => '0123456789'['০১২৩৪৫৬৭৮৯'.indexOf(d)])
+  let day, month, year
+  const monthName = Object.keys(BN_MONTHS).find((m) => t.includes(m))
+  const nums = (t.match(/\d+/g) || []).map(Number)
+  if (monthName) {
+    month = BN_MONTHS[monthName]
+    if (nums.length !== 2) return null
+    ;[day, year] = nums
+  } else if (nums.length === 1 && String(nums[0]).length === 8) {
+    const str = String(nums[0])
+    day = +str.slice(0, 2); month = +str.slice(2, 4); year = +str.slice(4)
+  } else if (nums.length === 3) {
+    if (nums[0] > 31) { ;[year, month, day] = nums } else { ;[day, month, year] = nums }
+  } else return null
+  if (year < 100) year += year > 30 ? 1900 : 2000
+  if (!day || !month || month > 12 || day > 31 || year < 1900 || year > new Date().getFullYear()) return null
+  const d = new Date(Date.UTC(year, month - 1, day))
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+function DobInput({ value, onChange, required }) {
+  const dateRef = useRef(null)
+  function openCalendar() {
+    const el = dateRef.current
+    if (!el) return
+    if (el.showPicker) { try { el.showPicker(); return } catch { /* fall through */ } }
+    el.focus(); el.click()
+  }
+  function picked(e) {
+    const v = e.target.value
+    if (!v) return
+    const [y, m, d] = v.split('-')
+    onChange(`${d}/${m}/${y}`)
+  }
+  const iso = parseDob(value) || ''
+  return (
+    <span className="dob-box">
+      <input value={value} onChange={(e) => onChange(e.target.value)} required={required}
+        inputMode="text" placeholder="দিন/মাস/বছর — যেমন ২০/১১/২০০০" />
+      <button type="button" className="dob-cal" onClick={openCalendar} aria-label="ক্যালেন্ডার থেকে বাছুন" title="ক্যালেন্ডার থেকে বাছুন">📅</button>
+      <input ref={dateRef} type="date" className="dob-hidden" value={iso} onChange={picked} tabIndex={-1} aria-hidden="true" />
+    </span>
+  )
+}
+
 function SlipPage({ s, go }) {
   const [mode, setMode] = useState('slip')
   const [form, setForm] = useState({ slip: '', name: '', dob: '', nid: '' })
@@ -648,12 +703,17 @@ function SlipPage({ s, go }) {
       setState({ status: 'nodata' })
       return
     }
+    const dobIso = form.dob.trim() ? parseDob(form.dob) : ''
+    if ((mode === 'dob' || form.dob.trim()) && !dobIso) {
+      setState({ status: 'error', message: 'জন্মতারিখ ঠিকভাবে লিখুন — যেমন ২০/১১/২০০০, 20-11-2000, 20 11 2000 অথবা ২০ নভেম্বর ২০০০। চাইলে পাশের 📅 ক্যালেন্ডার থেকেও বাছতে পারবেন।' })
+      return
+    }
     setState({ status: 'loading' })
     const { data, error } = await supabase.rpc('voter_search', {
       p_mode: mode,
       p_slip: form.slip.trim(),
       p_name: form.name.trim(),
-      p_dob: form.dob || null,
+      p_dob: dobIso || null,
       p_nid: form.nid.replace(/\D/g, ''),
     })
     setForm({ slip: '', name: '', dob: '', nid: '' })
@@ -687,13 +747,15 @@ function SlipPage({ s, go }) {
               <input value={form.name} onChange={set('name')} required placeholder="বাংলা বা ইংরেজিতে নাম লিখুন" />
             </label>
             <label>জন্মতারিখ (না দিলেও চলবে)
-              <input type="date" value={form.dob} onChange={set('dob')} />
+              <DobInput value={form.dob} onChange={(v) => setForm({ ...form, dob: v })} />
+              <small>টাইপ করুন (২০/১১/২০০০) অথবা 📅 ক্যালেন্ডার থেকে বাছুন।</small>
             </label>
           </>
         )}
         {mode === 'dob' && (
           <label>আপনার জন্মতারিখ
-            <input type="date" value={form.dob} onChange={set('dob')} required />
+            <DobInput value={form.dob} onChange={(v) => setForm({ ...form, dob: v })} required />
+            <small>এভাবে টাইপ করতে পারবেন: ২০/১১/২০০০ · 20-11-2000 · 20 11 2000 · ২০ নভেম্বর ২০০০। চাইলে বক্সের পাশের 📅 ক্যালেন্ডার থেকেও বেছে নিতে পারবেন।</small>
             <small>শুধু জন্মতারিখ দিলেই খোঁজা যাবে। একই জন্মতারিখে একাধিক ভোটার থাকলে সবাই আসবে, নাম ও বাবা-মায়ের নাম দেখে নিজেরটা বেছে নিন।</small>
           </label>
         )}
