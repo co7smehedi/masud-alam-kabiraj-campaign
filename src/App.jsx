@@ -684,7 +684,7 @@ function DobInput({ value, onChange, required }) {
   return (
     <span className="dob-box">
       <input value={value} onChange={(e) => onChange(e.target.value)} required={required}
-        inputMode="text" placeholder="দিন/মাস/বছর — যেমন ২০/১১/২০০০" />
+        inputMode="text" placeholder="দিন/মাস/বছর — যেমন ১৫/০৬/১৯৯৮" />
       <button type="button" className="dob-cal" onClick={openCalendar} aria-label="ক্যালেন্ডার থেকে বাছুন" title="ক্যালেন্ডার থেকে বাছুন">📅</button>
       <input ref={dateRef} type="date" className="dob-hidden" value={iso} onChange={picked} tabIndex={-1} aria-hidden="true" />
     </span>
@@ -705,7 +705,7 @@ function SlipPage({ s, go }) {
     }
     const dobIso = form.dob.trim() ? parseDob(form.dob) : ''
     if ((mode === 'dob' || form.dob.trim()) && !dobIso) {
-      setState({ status: 'error', message: 'জন্মতারিখ ঠিকভাবে লিখুন — যেমন ২০/১১/২০০০, 20-11-2000, 20 11 2000 অথবা ২০ নভেম্বর ২০০০। চাইলে পাশের 📅 ক্যালেন্ডার থেকেও বাছতে পারবেন।' })
+      setState({ status: 'error', message: 'জন্মতারিখ ঠিকভাবে লিখুন — যেমন ১৫/০৬/১৯৯৮, 15-06-1998, 15 06 1998 অথবা ১৫ জুন ১৯৯৮। চাইলে পাশের 📅 ক্যালেন্ডার থেকেও বাছতে পারবেন।' })
       return
     }
     setState({ status: 'loading' })
@@ -748,14 +748,14 @@ function SlipPage({ s, go }) {
             </label>
             <label>জন্মতারিখ (না দিলেও চলবে)
               <DobInput value={form.dob} onChange={(v) => setForm({ ...form, dob: v })} />
-              <small>টাইপ করুন (২০/১১/২০০০) অথবা 📅 ক্যালেন্ডার থেকে বাছুন।</small>
+              <small>টাইপ করুন (১৫/০৬/১৯৯৮) অথবা 📅 ক্যালেন্ডার থেকে বাছুন।</small>
             </label>
           </>
         )}
         {mode === 'dob' && (
           <label>আপনার জন্মতারিখ
             <DobInput value={form.dob} onChange={(v) => setForm({ ...form, dob: v })} required />
-            <small>এভাবে টাইপ করতে পারবেন: ২০/১১/২০০০ · 20-11-2000 · 20 11 2000 · ২০ নভেম্বর ২০০০। চাইলে বক্সের পাশের 📅 ক্যালেন্ডার থেকেও বেছে নিতে পারবেন।</small>
+            <small>এভাবে টাইপ করতে পারবেন: ১৫/০৬/১৯৯৮ · 15-06-1998 · 15 06 1998 · ১৫ জুন ১৯৯৮। চাইলে বক্সের পাশের 📅 ক্যালেন্ডার থেকেও বেছে নিতে পারবেন।</small>
             <small>শুধু জন্মতারিখ দিলেই খোঁজা যাবে। একই জন্মতারিখে একাধিক ভোটার থাকলে সবাই আসবে, নাম ও বাবা-মায়ের নাম দেখে নিজেরটা বেছে নিন।</small>
           </label>
         )}
