@@ -372,14 +372,52 @@ function MediaGrid({ items, video, focusedId = '' }) {
   const [light, setLight] = useState(null)
   const trackRef = useRef(null)
   const [idx, setIdx] = useState(0)
+  const [inView, setInView] = useState(false)
+  const pausedUntil = useRef(0)
   const slide = (dir) => {
     const el = trackRef.current
+    pausedUntil.current = Date.now() + 8000
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.82, behavior: 'smooth' })
   }
   const onScroll = () => {
     const el = trackRef.current
-    if (el) setIdx(Math.round(el.scrollLeft / (el.clientWidth * 0.82)))
+    if (!el || !el.children.length) return
+    let best = 0
+    let bestDist = Infinity
+    ;[...el.children].forEach((child, i) => {
+      const d = Math.abs(child.offsetLeft - el.scrollLeft)
+      if (d < bestDist) { bestDist = d; best = i }
+    })
+    setIdx(best)
   }
+  // অটো স্লাইড: পর্দায় থাকলে প্রতি ৩.৫ সেকেন্ডে পরেরটায় ঘুরবে, শেষ হলে আবার প্রথম থেকে
+  useEffect(() => {
+    const el = trackRef.current
+    if (!el || !('IntersectionObserver' in window)) { setInView(true); return }
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => setInView(e.isIntersecting)),
+      { threshold: 0.35 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [items.length])
+  const lastMove = useRef(Date.now())
+  useEffect(() => { lastMove.current = Date.now() }, [idx])
+  useEffect(() => {
+    if (items.length < 2 || light || !inView) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const t = setInterval(() => {
+      const el = trackRef.current
+      if (!el || document.hidden) return
+      if (Date.now() < pausedUntil.current) return
+      if (Date.now() - lastMove.current < 3500) return
+      lastMove.current = Date.now()
+      const next = (idx + 1) % items.length
+      const child = el.children[next]
+      if (child) el.scrollTo({ left: child.offsetLeft, behavior: 'smooth' })
+    }, 500)
+    return () => clearInterval(t)
+  }, [idx, items.length, light, inView])
   useEffect(() => {
     if (!light) return
     const y = window.scrollY
@@ -401,7 +439,9 @@ function MediaGrid({ items, video, focusedId = '' }) {
     <>
       <div className="slider-wrap">
         <button className="slide-btn prev" aria-label="আগেরটি" onClick={() => slide(-1)}>‹</button>
-        <div className="media-grid slider" ref={trackRef} onScroll={onScroll}>
+        <div className="media-grid slider" ref={trackRef} onScroll={onScroll}
+          onTouchStart={() => { pausedUntil.current = Date.now() + 8000 }}
+          onMouseEnter={() => { pausedUntil.current = Date.now() + 8000 }}>
         {items.map((m) => (
           <figure key={m.id} className={`media-item${m.id === focusedId ? ' focused' : ''}`}>
             <MediaThumb m={m} onOpen={() => setLight(m)} />
