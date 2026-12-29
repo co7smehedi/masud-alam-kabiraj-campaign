@@ -306,7 +306,7 @@ function VideoPlayer({ m, auto }) {
 
 function mediaShareUrl(m) {
   const route = m.category === 'rally' ? (m.kind === 'video' ? 'videos' : 'photos') : 'campaign'
-  return `${window.location.origin}${window.location.pathname}#/${route}/${encodeURIComponent(m.id)}`
+  return `${window.location.origin}/share/${route}/${encodeURIComponent(m.id)}`
 }
 
 function MediaShare({ m }) {
@@ -471,7 +471,7 @@ function MediaGrid({ items, video, focusedId = '' }) {
 }
 
 function newsShareUrl(id) {
-  return `${window.location.origin}${window.location.pathname}#/news/${encodeURIComponent(id)}`
+  return `${window.location.origin}/share/news/${encodeURIComponent(id)}`
 }
 
 async function copyText(text) {
