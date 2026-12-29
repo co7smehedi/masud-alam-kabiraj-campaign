@@ -424,6 +424,12 @@ function SettingsEditor({ settings, reload, setMsg }) {
 
 function NewsEditor({ news, reload, setMsg }) {
   const [form, setForm] = useState({ title: '', body: '' })
+  const [comments, setComments] = useState([])
+  const loadComments = async () => {
+    const { data } = await supabase.from('news_comments').select('*').order('created_at', { ascending: false })
+    if (data) setComments(data)
+  }
+  useEffect(() => { loadComments() }, [])
   async function submit(e) {
     e.preventDefault()
     const { error } = await supabase.from('news_posts').insert({ ...form, visible: true })
@@ -434,8 +440,21 @@ function NewsEditor({ news, reload, setMsg }) {
     }
   }
   async function del(id) {
+    if (!window.confirm('এই সংবাদটি মুছে ফেলবেন? এর মন্তব্যগুলোও মুছে যাবে।')) return
     await supabase.from('news_posts').delete().eq('id', id)
     reload()
+    loadComments()
+  }
+  async function toggleComment(c) {
+    const { error } = await supabase.from('news_comments').update({ visible: !c.visible }).eq('id', c.id)
+    if (error) setMsg(`সমস্যা: ${error.message}`)
+    else { setMsg(c.visible ? 'মন্তব্য লুকানো হয়েছে।' : 'মন্তব্য আবার দেখানো হচ্ছে।'); loadComments(); reload() }
+  }
+  async function delComment(c) {
+    if (!window.confirm('এই মন্তব্যটি পুরোপুরি মুছে ফেলবেন?')) return
+    const { error } = await supabase.from('news_comments').delete().eq('id', c.id)
+    if (error) setMsg(`সমস্যা: ${error.message}`)
+    else { setMsg('মন্তব্য মুছে গেছে।'); loadComments(); reload() }
   }
   return (
     <div className="admin-box">
@@ -448,6 +467,20 @@ function NewsEditor({ news, reload, setMsg }) {
         <div key={n.id} className="admin-row"><span>{n.title}</span>
           <button onClick={() => del(n.id)}>মুছুন</button></div>
       ))}
+      <h3>সংবাদের মন্তব্য ({comments.length})</h3>
+      {comments.length === 0
+        ? <p className="empty">এখনো কোনো মন্তব্য আসেনি।</p>
+        : comments.map((c) => (
+          <div key={c.id} className="complaint-card">
+            <p><strong>{c.name}</strong> · {news.find((n) => n.id === c.news_id)?.title || 'সংবাদ'}
+              {c.visible ? '' : ' · (লুকানো)'}</p>
+            <p>{c.body}</p>
+            <div className="row-btns">
+              <button onClick={() => toggleComment(c)}>{c.visible ? 'লুকান' : 'দেখান'}</button>
+              <button className="st-delete" onClick={() => delComment(c)}>মুছুন</button>
+            </div>
+          </div>
+        ))}
     </div>
   )
 }

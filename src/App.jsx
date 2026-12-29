@@ -28,6 +28,7 @@ export default function App() {
   const [pledges, setPledges] = useState(DEFAULT_PLEDGES)
   const [media, setMedia] = useState(DEFAULT_MEDIA)
   const [news, setNews] = useState(DEFAULT_NEWS)
+  const [comments, setComments] = useState([])
   const homeScroll = useRef(0)
 
   const go = useCallback((p) => {
@@ -50,10 +51,11 @@ export default function App() {
 
   const loadData = useCallback(async () => {
     if (!supabase) return
-    const [{ data: s }, { data: m }, { data: n }] = await Promise.all([
+    const [{ data: s }, { data: m }, { data: n }, { data: c }] = await Promise.all([
       supabase.from('settings').select('key,value'),
       supabase.from('media_items').select('*').eq('visible', true).order('created_at', { ascending: false }),
       supabase.from('news_posts').select('*').eq('visible', true).order('created_at', { ascending: false }),
+      supabase.from('news_comments').select('*').eq('visible', true).order('created_at', { ascending: true }),
     ])
     if (s) {
       const map = Object.fromEntries(s.map((r) => [r.key, r.value]))
@@ -62,6 +64,11 @@ export default function App() {
     }
     if (m && m.length) setMedia([...m, ...DEFAULT_MEDIA.filter((d) => !m.some((x) => x.url === d.url))])
     if (n) setNews(n)
+    if (c) setComments(c)
+  }, [])
+
+  const addComment = useCallback((comment) => {
+    setComments((prev) => [...prev, comment])
   }, [])
 
   useEffect(() => { loadData() }, [loadData])
@@ -84,7 +91,8 @@ export default function App() {
       <Header s={settings} go={go} />
       <main key={page} className="page-anim">
         {page === 'home' && (
-          <Home s={settings} pledges={pledges} photos={photos} videos={videos} news={news} go={go} />
+          <Home s={settings} pledges={pledges} photos={photos} videos={videos} news={news}
+            comments={comments} onComment={addComment} go={go} />
         )}
         {page === 'slip' && <SlipPage s={settings} go={go} />}
         {page === 'complaint' && <ComplaintPage go={go} />}
@@ -92,7 +100,10 @@ export default function App() {
         {page === 'photos' && <GalleryPage title="সমাবেশের ছবি" items={photos} go={go} />}
         {page === 'videos' && <GalleryPage title="সমাবেশের ভিডিও" items={videos} go={go} video />}
         {page === 'pledges' && <PledgesPage pledges={pledges} go={go} />}
-        {page === 'news' && <NewsPage news={news} go={go} />}
+        {(page === 'news' || page.startsWith('news/')) && (
+          <NewsPage news={news} comments={comments} onComment={addComment}
+            focusedId={page.startsWith('news/') ? decodeURIComponent(page.slice(5)) : ''} go={go} />
+        )}
         {page === 'admin' && (
           <AdminPage
             settings={settings} pledges={pledges} media={media} news={news}
@@ -124,7 +135,7 @@ function Header({ s, go }) {
   )
 }
 
-function Home({ s, pledges, photos, videos, news, go }) {
+function Home({ s, pledges, photos, videos, news, comments, onComment, go }) {
   const cd = useCountdown(s.electionDate)
   return (
     <>
@@ -200,7 +211,9 @@ function Home({ s, pledges, photos, videos, news, go }) {
         <h2>সংবাদ ও আপডেট</h2>
         {news.length === 0
           ? <p className="empty">এখনো কোনো সংবাদ দেওয়া হয়নি। শীঘ্রই আপডেট আসবে।</p>
-          : news.slice(0, 3).map((n) => <NewsCard key={n.id} n={n} />)}
+          : news.slice(0, 3).map((n) => (
+            <NewsCard key={n.id} n={n} comments={comments.filter((c) => c.news_id === n.id)} onComment={onComment} />
+          ))}
         <button className="link-btn" onClick={() => go('news')}>সব সংবাদ দেখুন →</button>
       </section>
 
@@ -340,12 +353,128 @@ function MediaGrid({ items, video }) {
   )
 }
 
-function NewsCard({ n }) {
+function newsShareUrl(id) {
+  return `${window.location.origin}${window.location.pathname}#/news/${encodeURIComponent(id)}`
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    let ok = false
+    try { ok = document.execCommand('copy') } catch { ok = false }
+    ta.remove()
+    return ok
+  }
+}
+
+function NewsCard({ n, comments = [], onComment, focused = false }) {
+  const [shareMsg, setShareMsg] = useState('')
+  const [open, setOpen] = useState(focused)
+  const [form, setForm] = useState(() => ({ name: localStorage.getItem('commentName') || '', body: '' }))
+  const [sending, setSending] = useState(false)
+  const [commentMsg, setCommentMsg] = useState('')
+  const url = newsShareUrl(n.id)
+  const shareText = `${n.title}\n${url}`
+
+  async function share() {
+    setShareMsg('')
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: n.title, text: n.title, url })
+        return
+      } catch (err) {
+        if (err?.name === 'AbortError') return
+      }
+    }
+    setShareMsg(await copyText(url) ? '✅ লিংক কপি হয়েছে। এখন যেখানে চান পাঠাতে পারবেন।' : 'লিংক কপি হয়নি। আবার চেষ্টা করুন।')
+  }
+
+  async function copyLink() {
+    setShareMsg(await copyText(url) ? '✅ লিংক কপি হয়েছে।' : 'লিংক কপি হয়নি। আবার চেষ্টা করুন।')
+  }
+
+  async function submitComment(e) {
+    e.preventDefault()
+    const name = form.name.trim()
+    const body = form.body.trim()
+    setCommentMsg('')
+    if (name.length < 2) { setCommentMsg('আপনার নাম লিখুন।'); return }
+    if (!body) { setCommentMsg('মন্তব্য লিখুন।'); return }
+    if (/https?:\/\/|www\./i.test(body)) { setCommentMsg('মন্তব্যে লিংক দেওয়া যাবে না।'); return }
+    if (!supabase) { setCommentMsg('মন্তব্য এখনো চালু হয়নি।'); return }
+    setSending(true)
+    const { data, error } = await supabase
+      .from('news_comments')
+      .insert({ news_id: n.id, name, body })
+      .select('*')
+      .single()
+    setSending(false)
+    if (error) {
+      setCommentMsg('মন্তব্য পাঠানো যায়নি। একটু পরে আবার চেষ্টা করুন।')
+      return
+    }
+    localStorage.setItem('commentName', name)
+    onComment?.(data)
+    setForm({ name, body: '' })
+    setCommentMsg('✅ আপনার মন্তব্য প্রকাশ হয়েছে। ধন্যবাদ।')
+  }
+
   return (
-    <article className="news-card">
+    <article className={`news-card${focused ? ' focused' : ''}`} id={`news-${n.id}`}>
       <h3>{n.title}</h3>
       {n.created_at && <small>{new Date(n.created_at).toLocaleDateString('bn-BD')}</small>}
       <p>{n.body}</p>
+
+      <div className="news-actions">
+        <button type="button" className="share-btn main" onClick={share}>↗ শেয়ার করুন</button>
+        <button type="button" className="share-btn" onClick={copyLink}>🔗 লিংক কপি</button>
+        <a className="share-btn wa" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+          target="_blank" rel="noreferrer">WhatsApp</a>
+        <a className="share-btn fb" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`}
+          target="_blank" rel="noreferrer">Facebook</a>
+        <button type="button" className="share-btn comment-toggle" onClick={() => setOpen(!open)}>
+          💬 মন্তব্য ({bn(comments.length)})
+        </button>
+      </div>
+      {shareMsg && <p className="share-msg" role="status">{shareMsg}</p>}
+
+      {open && (
+        <div className="comments">
+          <h4>মন্তব্য</h4>
+          {comments.length === 0
+            ? <p className="empty">এখনো কোনো মন্তব্য নেই। প্রথম মন্তব্য করুন।</p>
+            : comments.map((c) => (
+              <div key={c.id} className="comment">
+                <strong>{c.name}</strong>
+                {c.created_at && <small>{new Date(c.created_at).toLocaleString('bn-BD', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}</small>}
+                <p>{c.body}</p>
+              </div>
+            ))}
+          <form className="form comment-form" onSubmit={submitComment}>
+            <label>আপনার নাম
+              <input value={form.name} maxLength={60} required placeholder="নাম লিখুন"
+                onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </label>
+            <label>আপনার মন্তব্য
+              <textarea rows="3" value={form.body} maxLength={1000} required placeholder="মন্তব্য লিখুন"
+                onChange={(e) => setForm({ ...form, body: e.target.value })} />
+            </label>
+            <p className="note">নামসহ আপনার মন্তব্য সবার কাছে দেখা যাবে।</p>
+            {commentMsg && <p className={commentMsg.startsWith('✅') ? 'success' : 'empty'} role="status">{commentMsg}</p>}
+            <button className="big-btn gold" type="submit" disabled={sending}>
+              {sending ? 'পাঠানো হচ্ছে…' : 'মন্তব্য পাঠান'}
+            </button>
+          </form>
+        </div>
+      )}
     </article>
   )
 }
@@ -376,10 +505,18 @@ function GalleryPage({ title, items, go, video }) {
   )
 }
 
-function NewsPage({ news, go }) {
+function NewsPage({ news, comments, onComment, focusedId, go }) {
+  const ordered = focusedId
+    ? [...news].sort((a, b) => (b.id === focusedId) - (a.id === focusedId))
+    : news
   return (
     <SubPage title="সংবাদ ও আপডেট" go={go}>
-      {news.length === 0 ? <p className="empty">এখনো কোনো সংবাদ দেওয়া হয়নি।</p> : news.map((n) => <NewsCard key={n.id} n={n} />)}
+      {news.length === 0
+        ? <p className="empty">এখনো কোনো সংবাদ দেওয়া হয়নি।</p>
+        : ordered.map((n) => (
+          <NewsCard key={n.id} n={n} focused={n.id === focusedId}
+            comments={comments.filter((c) => c.news_id === n.id)} onComment={onComment} />
+        ))}
     </SubPage>
   )
 }

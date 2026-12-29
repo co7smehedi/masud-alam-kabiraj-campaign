@@ -387,3 +387,26 @@ main > .big-btn, .home-actions .big-btn { margin-left: 14px; margin-right: 14px;
   animation: voteBounce 2.2s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) { .pledge-icon { animation: none; } }
+
+/* News share + comments */
+.news-card.focused { border: 2px solid var(--gold); box-shadow: 0 14px 32px rgba(217,169,59,.28); }
+.news-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.share-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 52px; padding: 12px 18px; border-radius: 14px;
+  border: 1.5px solid var(--border); background: var(--soft); color: var(--navy);
+  font-size: 17px; font-weight: 700; text-decoration: none;
+}
+.share-btn.main { background: linear-gradient(135deg, var(--gold-2), var(--gold)); border-color: var(--gold); }
+.share-btn.wa { background: #e7f6ec; color: #146c43; border-color: #bfe6cc; }
+.share-btn.fb { background: #e8f0fe; color: #1450b4; border-color: #c3d7fb; }
+.share-btn.comment-toggle { background: var(--navy); color: #fff; border-color: var(--navy); }
+.share-msg { color: var(--success); font-weight: 600; margin: 10px 0 0; }
+.comments { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 14px; }
+.comments h4 { margin: 0 0 12px; font-size: 21px; color: var(--navy); }
+.comment { background: var(--soft); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; margin: 10px 0; }
+.comment strong { color: var(--navy); margin-right: 10px; }
+.comment small { color: var(--muted); font-size: 14px; }
+.comment p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.comment-form { margin-top: 16px; }
+.comment-form .big-btn { text-align: center; }
