@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { supabase, supabaseReady } from './supabase'
 import { DEFAULT_SETTINGS, DEFAULT_PLEDGES, DEFAULT_MEDIA, DEFAULT_NEWS } from './defaults'
 import AdminPage from './Admin.jsx'
+import { mediaEmbed, youtubeThumb, isFacebookLink } from './mediaUtils'
 
 const bn = (n) => Number(n).toLocaleString('bn-BD')
 
@@ -83,22 +84,33 @@ export default function App() {
     return () => io.disconnect()
   }, [page, media, news])
 
-  const photos = media.filter((x) => x.kind === 'photo')
-  const videos = media.filter((x) => x.kind === 'video')
+  const rallyPhotos = media.filter((x) => x.kind === 'photo' && x.category === 'rally')
+  const rallyVideos = media.filter((x) => x.kind === 'video' && x.category === 'rally')
+  const campaignMedia = media.filter((x) => x.category !== 'rally')
+  const focusedMediaId = (prefix) => (page.startsWith(`${prefix}/`)
+    ? decodeURIComponent(page.slice(prefix.length + 1)) : '')
 
   return (
     <div className="app">
       <Header s={settings} go={go} />
       <main key={page} className="page-anim">
         {page === 'home' && (
-          <Home s={settings} pledges={pledges} photos={photos} videos={videos} news={news}
+          <Home s={settings} pledges={pledges} rallyPhotos={rallyPhotos} rallyVideos={rallyVideos}
+            campaignMedia={campaignMedia} news={news}
             comments={comments} onComment={addComment} go={go} />
         )}
         {page === 'slip' && <SlipPage s={settings} go={go} />}
         {page === 'complaint' && <ComplaintPage go={go} />}
         {page === 'vote-rules' && <VoteRulesPage s={settings} go={go} />}
-        {page === 'photos' && <GalleryPage title="সমাবেশের ছবি" items={photos} go={go} />}
-        {page === 'videos' && <GalleryPage title="সমাবেশের ভিডিও" items={videos} go={go} video />}
+        {(page === 'campaign' || page.startsWith('campaign/')) && (
+          <GalleryPage title="প্রচারণা" items={campaignMedia} focusedId={focusedMediaId('campaign')} go={go} />
+        )}
+        {(page === 'photos' || page.startsWith('photos/')) && (
+          <GalleryPage title="সমাবেশের ছবি" items={rallyPhotos} focusedId={focusedMediaId('photos')} go={go} />
+        )}
+        {(page === 'videos' || page.startsWith('videos/')) && (
+          <GalleryPage title="সমাবেশের ভিডিও" items={rallyVideos} focusedId={focusedMediaId('videos')} go={go} video />
+        )}
         {page === 'pledges' && <PledgesPage pledges={pledges} go={go} />}
         {(page === 'news' || page.startsWith('news/')) && (
           <NewsPage news={news} comments={comments} onComment={addComment}
@@ -135,7 +147,7 @@ function Header({ s, go }) {
   )
 }
 
-function Home({ s, pledges, photos, videos, news, comments, onComment, go }) {
+function Home({ s, pledges, rallyPhotos, rallyVideos, campaignMedia, news, comments, onComment, go }) {
   const cd = useCountdown(s.electionDate)
   return (
     <>
@@ -196,16 +208,24 @@ function Home({ s, pledges, photos, videos, news, comments, onComment, go }) {
       </section>
 
       <section className="section">
-        <h2>সমাবেশের ছবি</h2>
-        <MediaGrid items={photos.slice(0, 6)} />
-        <button className="link-btn" onClick={() => go('photos')}>আরো দেখুন →</button>
+        <h2>প্রচারণা</h2>
+        <MediaGrid items={campaignMedia.slice(0, 6)} />
+        <button className="link-btn" onClick={() => go('campaign')}>আরো দেখুন →</button>
       </section>
 
       <section className="section">
-        <h2>সমাবেশের ভিডিও</h2>
-        <MediaGrid items={videos.slice(0, 6)} video />
-        <button className="link-btn" onClick={() => go('videos')}>আরো দেখুন →</button>
+        <h2>সমাবেশের ছবি</h2>
+        <MediaGrid items={rallyPhotos.slice(0, 6)} />
+        <button className="link-btn" onClick={() => go('photos')}>আরো দেখুন →</button>
       </section>
+
+      {rallyVideos.length > 0 && (
+        <section className="section">
+          <h2>সমাবেশের ভিডিও</h2>
+          <MediaGrid items={rallyVideos.slice(0, 6)} video />
+          <button className="link-btn" onClick={() => go('videos')}>আরো দেখুন →</button>
+        </section>
+      )}
 
       <section className="section">
         <h2>সংবাদ ও আপডেট</h2>
@@ -276,22 +296,82 @@ function PledgeList({ pledges }) {
   )
 }
 
-export function videoEmbed(url) {
-  const yt = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/)
-  if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0`
-  if (/facebook\.com|fb\.watch/.test(url))
-    return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false&width=560`
-  return null
-}
-
 function VideoPlayer({ m, auto }) {
-  const embed = videoEmbed(m.url)
-  if (embed) return <iframe className="video-embed" src={embed + (auto && embed.includes('youtube') ? '&autoplay=1' : '')}
+  const embed = mediaEmbed(m.url)
+  if (embed) return <iframe className={`video-embed${embed.kind === 'post' ? ' post' : ''}`}
+    src={embed.src + (auto && embed.src.includes('youtube') ? '&autoplay=1' : '')}
     title={m.title || 'ভিডিও'} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" />
   return <video src={m.url} controls playsInline preload="metadata" autoPlay={auto} />
 }
 
-function MediaGrid({ items, video }) {
+function mediaShareUrl(m) {
+  const route = m.category === 'rally' ? (m.kind === 'video' ? 'videos' : 'photos') : 'campaign'
+  return `${window.location.origin}${window.location.pathname}#/${route}/${encodeURIComponent(m.id)}`
+}
+
+function MediaShare({ m }) {
+  const [msg, setMsg] = useState('')
+  const url = mediaShareUrl(m)
+  const title = m.title || 'মাস্টার মাসুদ আলম কবিরাজের প্রচারণা'
+  async function share() {
+    setMsg('')
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text: title, url })
+        return
+      } catch (err) {
+        if (err?.name === 'AbortError') return
+      }
+    }
+    setMsg(await copyText(url) ? '✅ লিংক কপি হয়েছে।' : 'লিংক কপি হয়নি।')
+  }
+  async function copyLink() {
+    setMsg(await copyText(url) ? '✅ লিংক কপি হয়েছে।' : 'লিংক কপি হয়নি।')
+  }
+  return (
+    <div className="media-share">
+      <button type="button" className="share-btn small main" onClick={share}>↗ শেয়ার</button>
+      <button type="button" className="share-btn small" onClick={copyLink}>🔗 লিংক কপি</button>
+      <a className="share-btn small wa" href={`https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}`}
+        target="_blank" rel="noreferrer">WhatsApp</a>
+      <a className="share-btn small fb" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`}
+        target="_blank" rel="noreferrer">Facebook</a>
+      {msg && <span className="share-msg" role="status">{msg}</span>}
+    </div>
+  )
+}
+
+function MediaThumb({ m, onOpen }) {
+  const embed = mediaEmbed(m.url)
+  // Facebook লিংক হলে প্রিভিউটাই কার্ডে দেখাবে (থাম্বনেলসহ)
+  if (embed && isFacebookLink(m.url)) {
+    return (
+      <iframe className={`media-embed${embed.kind === 'post' ? ' post' : ''}`} src={embed.src}
+        title={m.title || 'Facebook প্রিভিউ'} loading="lazy" allowFullScreen
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" />
+    )
+  }
+  if (m.kind === 'video') {
+    const thumb = youtubeThumb(m.url)
+    return (
+      <button className="media-thumb" onClick={onOpen} aria-label={m.title || 'ভিডিও খুলুন'}>
+        <span className="video-thumb-wrap">
+          {thumb
+            ? <img src={thumb} alt={m.title || ''} loading="lazy" />
+            : <video src={`${m.url}#t=0.5`} muted playsInline preload="metadata" />}
+          <span className="play-badge" aria-hidden="true">▶</span>
+        </span>
+      </button>
+    )
+  }
+  return (
+    <button className="media-thumb" onClick={onOpen} aria-label={m.title || 'ছবি খুলুন'}>
+      <img src={m.url} alt={m.title || ''} loading="lazy" />
+    </button>
+  )
+}
+
+function MediaGrid({ items, video, focusedId = '' }) {
   const [light, setLight] = useState(null)
   const trackRef = useRef(null)
   const [idx, setIdx] = useState(0)
@@ -326,13 +406,10 @@ function MediaGrid({ items, video }) {
         <button className="slide-btn prev" aria-label="আগেরটি" onClick={() => slide(-1)}>‹</button>
         <div className="media-grid slider" ref={trackRef} onScroll={onScroll}>
         {items.map((m) => (
-          <figure key={m.id} className="media-item">
-            <button className="media-thumb" onClick={() => setLight(m)} aria-label={m.title || 'খুলুন'}>
-              {video || m.kind === 'video'
-                ? <span className="video-thumb">▶<small>{m.title || 'ভিডিও'}</small></span>
-                : <img src={m.url} alt={m.title || ''} loading="lazy" />}
-            </button>
+          <figure key={m.id} className={`media-item${m.id === focusedId ? ' focused' : ''}`}>
+            <MediaThumb m={m} onOpen={() => setLight(m)} />
             {(m.title || m.place) && <figcaption>{m.title}{m.place ? ` · ${m.place}` : ''}</figcaption>}
+            <MediaShare m={m} />
           </figure>
         ))}
         </div>
@@ -345,8 +422,11 @@ function MediaGrid({ items, video }) {
         <div className="lightbox" onClick={() => setLight(null)}>
           <button className="lightbox-close" aria-label="বন্ধ করুন">✕</button>
           <div className="lightbox-inner" onClick={(e) => e.stopPropagation()}>
-            {light.kind === 'video' ? <VideoPlayer m={light} auto /> : <img src={light.url} alt={light.title || ''} />}
+            {light.kind === 'video' || mediaEmbed(light.url)
+              ? <VideoPlayer m={light} auto />
+              : <img src={light.url} alt={light.title || ''} />}
             {light.title && <p>{light.title}</p>}
+            <MediaShare m={light} />
           </div>
         </div>, document.body)}
     </>
@@ -493,11 +573,14 @@ function PledgesPage({ pledges, go }) {
   return <SubPage title="আমার অঙ্গীকার" go={go}><PledgeList pledges={pledges} /></SubPage>
 }
 
-function GalleryPage({ title, items, go, video }) {
+function GalleryPage({ title, items, go, video, focusedId = '' }) {
   const [count, setCount] = useState(6)
+  const ordered = focusedId
+    ? [...items].sort((a, b) => (b.id === focusedId) - (a.id === focusedId))
+    : items
   return (
     <SubPage title={title} go={go}>
-      <MediaGrid items={items.slice(0, count)} video={video} />
+      <MediaGrid items={ordered.slice(0, count)} video={video} focusedId={focusedId} />
       {count < items.length && (
         <button className="big-btn gold" onClick={() => setCount(count + 6)}>আরো দেখুন</button>
       )}

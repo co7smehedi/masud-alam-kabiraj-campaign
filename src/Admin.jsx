@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, supabaseReady } from './supabase'
+import { mediaEmbed, isVideoLink } from './mediaUtils'
 
 export const EDITOR_EMAIL = 'masudalompost@gmail.com'
 const EDITOR_PASS = 'Masud1169#JVhr'
@@ -293,23 +294,27 @@ function HomePhotos({ settings, reload, setMsg }) {
 }
 
 function UploadMedia({ kind, reload, setMsg }) {
-  const [form, setForm] = useState({ title: '', place: '', date: '', category: 'rally', link: '' })
+  const [form, setForm] = useState({ title: '', place: '', date: '', category: 'campaign', link: '' })
   const [file, setFile] = useState(null)
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const link = form.link.trim()
+  const preview = link ? mediaEmbed(link) : null
   async function submit(e) {
     e.preventDefault()
     try {
-      const url = form.link.trim() || (file ? await uploadFile(file, kind) : '')
+      const url = link || (file ? await uploadFile(file, kind) : '')
       if (!url) return setMsg('ছবি/ভিডিও ফাইল বা লিংক দিন।')
+      // Facebook/YouTube ভিডিও লিংক যেকোনো ট্যাব থেকে দিলেই ভিডিও হিসেবে যাবে
+      const effectiveKind = link ? (isVideoLink(link) ? 'video' : 'photo') : kind
       const { error } = await supabase.from('media_items').insert({
-        kind, category: form.category, title: form.title, place: form.place,
+        kind: effectiveKind, category: form.category, title: form.title, place: form.place,
         date: form.date || null, url, visible: true,
       })
       if (error) throw error
-      await logActivity(kind === 'photo' ? 'ছবি আপলোড করেছে' : 'ভিডিও আপলোড করেছে',
-        kind === 'photo' ? 'IMG' : 'VID', url, form.title)
+      await logActivity(effectiveKind === 'photo' ? 'ছবি আপলোড করেছে' : 'ভিডিও আপলোড করেছে',
+        effectiveKind === 'photo' ? 'IMG' : 'VID', url, form.title)
       setMsg('আপলোড হয়ে গেছে।')
-      setForm({ title: '', place: '', date: '', category: 'rally', link: '' })
+      setForm({ title: '', place: '', date: '', category: 'campaign', link: '' })
       setFile(null)
       reload()
     } catch (err) { setMsg(`সমস্যা: ${err.message}`) }
@@ -328,8 +333,20 @@ function UploadMedia({ kind, reload, setMsg }) {
       <label>তারিখ<input type="date" value={form.date} onChange={set('date')} /></label>
       <label>ফাইল বাছুন<input type="file" accept={kind === 'photo' ? 'image/*' : 'video/*'}
         onChange={(e) => setFile(e.target.files[0])} /></label>
-      <label>অথবা লিংক (বড় ভিডিওর জন্য YouTube/Facebook লিংক)
-        <input value={form.link} onChange={set('link')} placeholder="https://…" /></label>
+      <label>অথবা Facebook / YouTube লিংক (শুধু লিংক দিলেই হবে, প্রিভিউ নিচে দেখাবে)
+        <input value={form.link} onChange={set('link')} placeholder="https://www.facebook.com/…" /></label>
+      {link && (
+        <div className="admin-preview">
+          <p className="note">লিংকের প্রিভিউ — ওয়েবসাইটেও এমনই দেখাবে:</p>
+          {preview
+            ? <iframe className={`media-embed${preview.kind === 'post' ? ' post' : ''}`} src={preview.src}
+                title="লিংকের প্রিভিউ" loading="lazy" allowFullScreen
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen" />
+            : isVideoLink(link)
+              ? <video src={link} controls playsInline preload="metadata" />
+              : <img src={link} alt="লিংকের প্রিভিউ" />}
+        </div>
+      )}
       <button className="big-btn gold" type="submit">আপলোড করুন</button>
     </form>
   )
@@ -354,7 +371,7 @@ function MediaList({ media, reload, setMsg }) {
     <div className="admin-box">
       {rows.map((m) => (
         <div key={m.id} className="admin-row">
-          <span>{m.kind === 'photo' ? '📷' : '🎥'} {m.title || '(শিরোনাম নেই)'} · {m.category}</span>
+          <span>{m.kind === 'photo' ? '📷' : '🎥'} {m.title || '(শিরোনাম নেই)'} · {{ rally: 'সমাবেশ', campaign: 'প্রচারণা', general: 'সাধারণ' }[m.category] || m.category}</span>
           <button onClick={() => act(m.id, { visible: !m.visible })}>{m.visible ? 'লুকান' : 'দেখান'}</button>
           <button onClick={() => act(m.id, 'delete')}>মুছুন</button>
         </div>
