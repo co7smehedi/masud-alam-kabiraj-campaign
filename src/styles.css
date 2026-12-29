@@ -465,3 +465,10 @@ main > .big-btn, .home-actions .big-btn { margin-left: 14px; margin-right: 14px;
   width: min(430px, 94vw); height: auto; aspect-ratio: auto; object-fit: contain;
   border-radius: 24px;
 }
+
+/* Header profile photo: bigger and clearer */
+.topbar { padding: 8px 12px; }
+.brand { gap: 10px; }
+.brand-photo { width: 64px; height: 64px; border-width: 3px; flex: none; }
+.brand-text strong { font-size: 18px; }
+.brand-text small { font-size: 13.5px; }
