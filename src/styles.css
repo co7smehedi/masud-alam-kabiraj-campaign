@@ -433,3 +433,7 @@ main > .big-btn, .home-actions .big-btn { margin-left: 14px; margin-right: 14px;
 .admin-preview { margin: 6px 0 14px; }
 .admin-preview .media-embed { border-radius: 14px; border: 1px solid var(--border); }
 .admin-preview img, .admin-preview video { width: 100%; max-height: 360px; object-fit: contain; border-radius: 14px; background: #000; display: block; }
+
+/* Small icon share buttons */
+.share-btn.small { min-height: 40px; padding: 7px 13px; font-size: 14px; border-radius: 999px; gap: 6px; }
+.news-actions { gap: 8px; }

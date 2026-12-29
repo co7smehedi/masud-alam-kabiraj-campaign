@@ -330,12 +330,8 @@ function MediaShare({ m }) {
   }
   return (
     <div className="media-share">
-      <button type="button" className="share-btn small main" onClick={share}>↗ শেয়ার</button>
+      <button type="button" className="share-btn small main" onClick={share}>↗ শেয়ার করুন</button>
       <button type="button" className="share-btn small" onClick={copyLink}>🔗 লিংক কপি</button>
-      <a className="share-btn small wa" href={`https://wa.me/?text=${encodeURIComponent(`${title}\n${url}`)}`}
-        target="_blank" rel="noreferrer">WhatsApp</a>
-      <a className="share-btn small fb" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`}
-        target="_blank" rel="noreferrer">Facebook</a>
       {msg && <span className="share-msg" role="status">{msg}</span>}
     </div>
   )
@@ -358,7 +354,8 @@ function MediaThumb({ m, onOpen }) {
         <span className="video-thumb-wrap">
           {thumb
             ? <img src={thumb} alt={m.title || ''} loading="lazy" />
-            : <video src={`${m.url}#t=0.5`} muted playsInline preload="metadata" />}
+            : <video src={`${m.url}#t=0.5`} muted playsInline preload="auto"
+                poster={m.url.includes('campaign-reel') ? '/images/candidate.jpg' : undefined} />}
           <span className="play-badge" aria-hidden="true">▶</span>
         </span>
       </button>
@@ -462,7 +459,6 @@ function NewsCard({ n, comments = [], onComment, focused = false }) {
   const [sending, setSending] = useState(false)
   const [commentMsg, setCommentMsg] = useState('')
   const url = newsShareUrl(n.id)
-  const shareText = `${n.title}\n${url}`
 
   async function share() {
     setShareMsg('')
@@ -514,13 +510,9 @@ function NewsCard({ n, comments = [], onComment, focused = false }) {
       <p>{n.body}</p>
 
       <div className="news-actions">
-        <button type="button" className="share-btn main" onClick={share}>↗ শেয়ার করুন</button>
-        <button type="button" className="share-btn" onClick={copyLink}>🔗 লিংক কপি</button>
-        <a className="share-btn wa" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
-          target="_blank" rel="noreferrer">WhatsApp</a>
-        <a className="share-btn fb" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`}
-          target="_blank" rel="noreferrer">Facebook</a>
-        <button type="button" className="share-btn comment-toggle" onClick={() => setOpen(!open)}>
+        <button type="button" className="share-btn small main" onClick={share}>↗ শেয়ার করুন</button>
+        <button type="button" className="share-btn small" onClick={copyLink}>🔗 লিংক কপি</button>
+        <button type="button" className="share-btn small comment-toggle" onClick={() => setOpen(!open)}>
           💬 মন্তব্য ({bn(comments.length)})
         </button>
       </div>

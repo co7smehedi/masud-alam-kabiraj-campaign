@@ -18,7 +18,7 @@ export default function AdminPage({ settings, pledges, media, news, reload, go }
   const [user, setUser] = useState(null)
   const [role, setRole] = useState(null)
   const [editorName, setEditorName] = useState(() => sessionStorage.getItem('editorName') || '')
-  const [tab, setTab] = useState('campaign-photos')
+  const [tab, setTab] = useState('campaign')
   const [msg, setMsg] = useState('')
 
   useEffect(() => {
@@ -53,8 +53,7 @@ export default function AdminPage({ settings, pledges, media, news, reload, go }
   if (!isSuper && !editorName) return <EditorPinGate go={go} onOk={(n) => { sessionStorage.setItem('editorName', n); setEditorName(n) }} />
 
   const editorTabs = [
-    ['campaign-photos', 'প্রচারণার ছবি'],
-    ['campaign-videos', 'প্রচারণার ভিডিও'],
+    ['campaign', 'প্রচারণা'],
     ['media-list', 'মিডিয়া তালিকা'],
     ['news', 'সংবাদ'],
     ['complaints', 'অভিযোগ'],
@@ -85,8 +84,7 @@ export default function AdminPage({ settings, pledges, media, news, reload, go }
         ))}
       </div>
       {tab === 'photos-home' && <HomePhotos settings={settings} reload={reload} setMsg={setMsg} />}
-      {tab === 'campaign-photos' && <UploadMedia kind="photo" reload={reload} setMsg={setMsg} />}
-      {tab === 'campaign-videos' && <UploadMedia kind="video" reload={reload} setMsg={setMsg} />}
+      {tab === 'campaign' && <UploadMedia reload={reload} setMsg={setMsg} />}
       {tab === 'media-list' && <MediaList media={media} reload={reload} setMsg={setMsg} />}
       {tab === 'pledges' && <PledgesEditor pledges={pledges} reload={reload} setMsg={setMsg} />}
       {tab === 'settings' && <SettingsEditor settings={settings} reload={reload} setMsg={setMsg} />}
@@ -293,8 +291,8 @@ function HomePhotos({ settings, reload, setMsg }) {
   )
 }
 
-function UploadMedia({ kind, reload, setMsg }) {
-  const [form, setForm] = useState({ title: '', place: '', date: '', category: 'campaign', link: '' })
+function UploadMedia({ reload, setMsg }) {
+  const [form, setForm] = useState({ title: '', link: '' })
   const [file, setFile] = useState(null)
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const link = form.link.trim()
@@ -302,38 +300,30 @@ function UploadMedia({ kind, reload, setMsg }) {
   async function submit(e) {
     e.preventDefault()
     try {
-      const url = link || (file ? await uploadFile(file, kind) : '')
-      if (!url) return setMsg('ছবি/ভিডিও ফাইল বা লিংক দিন।')
-      // Facebook/YouTube ভিডিও লিংক যেকোনো ট্যাব থেকে দিলেই ভিডিও হিসেবে যাবে
-      const effectiveKind = link ? (isVideoLink(link) ? 'video' : 'photo') : kind
+      // শুধু লিংক দিলেই হবে, ছবি লাগবে না — লিংকের পোস্টের ছবি/প্রিভিউ ওয়েবসাইটে দেখাবে
+      const url = link || (file ? await uploadFile(file, 'photo') : '')
+      if (!url) return setMsg('ছবি আপলোড করুন অথবা লিংক দিন।')
+      const effectiveKind = link && isVideoLink(link) ? 'video' : 'photo'
       const { error } = await supabase.from('media_items').insert({
-        kind: effectiveKind, category: form.category, title: form.title, place: form.place,
-        date: form.date || null, url, visible: true,
+        kind: effectiveKind, category: 'campaign', title: form.title,
+        place: '', date: null, url, visible: true,
       })
       if (error) throw error
       await logActivity(effectiveKind === 'photo' ? 'ছবি আপলোড করেছে' : 'ভিডিও আপলোড করেছে',
         effectiveKind === 'photo' ? 'IMG' : 'VID', url, form.title)
-      setMsg('আপলোড হয়ে গেছে।')
-      setForm({ title: '', place: '', date: '', category: 'campaign', link: '' })
+      setMsg('প্রচারণা সেকশনে যোগ হয়ে গেছে।')
+      setForm({ title: '', link: '' })
       setFile(null)
+      e.target.reset()
       reload()
     } catch (err) { setMsg(`সমস্যা: ${err.message}`) }
   }
   return (
     <form className="form admin-box" onSubmit={submit}>
-      <label>বিভাগ
-        <select value={form.category} onChange={set('category')}>
-          <option value="rally">সমাবেশ</option>
-          <option value="campaign">প্রচারণা</option>
-          <option value="general">সাধারণ</option>
-        </select>
-      </label>
-      <label>শিরোনাম<input value={form.title} onChange={set('title')} /></label>
-      <label>জায়গা<input value={form.place} onChange={set('place')} /></label>
-      <label>তারিখ<input type="date" value={form.date} onChange={set('date')} /></label>
-      <label>ফাইল বাছুন<input type="file" accept={kind === 'photo' ? 'image/*' : 'video/*'}
+      <label>টাইটেল<input value={form.title} onChange={set('title')} placeholder="টাইটেল লিখুন" /></label>
+      <label>ছবি আপলোড<input type="file" accept="image/*"
         onChange={(e) => setFile(e.target.files[0])} /></label>
-      <label>অথবা Facebook / YouTube লিংক (শুধু লিংক দিলেই হবে, প্রিভিউ নিচে দেখাবে)
+      <label>লিংক (Facebook / YouTube — শুধু লিংক দিলে ছবি লাগবে না, পোস্টের ছবি দেখাবে)
         <input value={form.link} onChange={set('link')} placeholder="https://www.facebook.com/…" /></label>
       {link && (
         <div className="admin-preview">
@@ -347,7 +337,7 @@ function UploadMedia({ kind, reload, setMsg }) {
               : <img src={link} alt="লিংকের প্রিভিউ" />}
         </div>
       )}
-      <button className="big-btn gold" type="submit">আপলোড করুন</button>
+      <button className="big-btn gold" type="submit">যোগ করুন</button>
     </form>
   )
 }
