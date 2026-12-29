@@ -472,3 +472,10 @@ main > .big-btn, .home-actions .big-btn { margin-left: 14px; margin-right: 14px;
 .brand-photo { width: 64px; height: 64px; border-width: 3px; flex: none; }
 .brand-text strong { font-size: 18px; }
 .brand-text small { font-size: 13.5px; }
+
+/* Logo + contact: full-body photo instead of face-only crop */
+.brand-photo { object-position: center 12%; }
+.contact-photo {
+  width: min(340px, 86vw); height: auto; aspect-ratio: auto; object-fit: contain;
+  border-radius: 24px;
+}

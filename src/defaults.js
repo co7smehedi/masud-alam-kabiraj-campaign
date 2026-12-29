@@ -10,7 +10,7 @@ export const DEFAULT_SETTINGS = {
   intro:
     'আসন্ন ১২ নং চান্দ্রা ইউনিয়ন পরিষদ নির্বাচনে ২ নং ওয়ার্ড থেকে মেম্বার পদপ্রার্থী। আপনাদের ভোটে নির্বাচিত হলে আমি হব আপনাদের সেবক — শাসক নয়। ওয়ার্ডের প্রতিটি মানুষের কথা শোনা, স্বচ্ছভাবে সেবা পৌঁছে দেওয়া আর ন্যায়ের পক্ষে দাঁড়ানোই আমার অঙ্গীকার। সকলের কাছে দোয়া ও সমর্থন আশাবাদী।',
   heroPhoto: '/images/candidate.jpg',
-  profilePhoto: '/images/profile.jpg',
+  profilePhoto: '/images/candidate.jpg',
   symbolImage: '',
   symbolName: 'মোরগ',
   symbolConfirmed: false,
@@ -20,7 +20,7 @@ export const DEFAULT_SETTINGS = {
   pollingMap: 'https://maps.app.goo.gl/panzGJBj5xX4nWwK8',
   contactName: 'মাসুদ আলম কবিরাজ',
   contactRole: 'মেম্বার পদপ্রার্থী · ২ নং ওয়ার্ড',
-  contactPhoto: '/images/profile.jpg',
+  contactPhoto: '/images/candidate.jpg',
   phone: '+8801818496307',
   whatsapp: '8801818496307',
   email: '',
