@@ -665,13 +665,14 @@ function SlipPage({ s, go }) {
   return (
     <SubPage title="ভোটার স্লিপ খুঁজুন" go={go}>
       <ol className="steps">
-        <li>১. খোঁজার পদ্ধতি বাছুন</li>
+        <li>১. পদ্ধতি বাছুন</li>
         <li>২. তথ্য লিখুন</li>
-        <li>৩. খুঁজুন বাটনে চাপুন</li>
+        <li>৩. খুঁজুন চাপুন</li>
       </ol>
       <div className="tabs">
         <button className={mode === 'slip' ? 'on' : ''} onClick={() => setMode('slip')}>স্লিপ নম্বর</button>
         <button className={mode === 'name' ? 'on' : ''} onClick={() => setMode('name')}>নাম দিয়ে</button>
+        <button className={mode === 'dob' ? 'on' : ''} onClick={() => setMode('dob')}>জন্মতারিখ</button>
         <button className={mode === 'nid' ? 'on' : ''} onClick={() => setMode('nid')}>NID নম্বর</button>
       </div>
       <form className="form" onSubmit={search}>
@@ -689,6 +690,12 @@ function SlipPage({ s, go }) {
               <input type="date" value={form.dob} onChange={set('dob')} />
             </label>
           </>
+        )}
+        {mode === 'dob' && (
+          <label>আপনার জন্মতারিখ
+            <input type="date" value={form.dob} onChange={set('dob')} required />
+            <small>শুধু জন্মতারিখ দিলেই খোঁজা যাবে। একই জন্মতারিখে একাধিক ভোটার থাকলে সবাই আসবে, নাম ও বাবা-মায়ের নাম দেখে নিজেরটা বেছে নিন।</small>
+          </label>
         )}
         {mode === 'nid' && (
           <label>জাতীয় পরিচয়পত্র (NID) নম্বর
