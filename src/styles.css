@@ -459,3 +459,9 @@ main > .big-btn, .home-actions .big-btn { margin-left: 14px; margin-right: 14px;
   right: 6px; bottom: auto; top: 50%; transform: translateY(-50%);
   width: 42px; height: 42px; opacity: 0; pointer-events: auto; cursor: pointer;
 }
+
+/* Hero candidate photo: show the full photo, no crop */
+.hero-photo {
+  width: min(430px, 94vw); height: auto; aspect-ratio: auto; object-fit: contain;
+  border-radius: 24px;
+}
