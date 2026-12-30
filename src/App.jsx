@@ -4,6 +4,7 @@ import { supabase, supabaseReady } from './supabase'
 import { DEFAULT_SETTINGS, DEFAULT_PLEDGES, DEFAULT_MEDIA, DEFAULT_NEWS } from './defaults'
 import AdminPage from './Admin.jsx'
 import SupporterPosterPage from './SupporterPoster.jsx'
+import BackgroundMusic from './BackgroundMusic.jsx'
 import { mediaEmbed, youtubeThumb, isFacebookLink } from './mediaUtils'
 
 const bn = (n) => Number(n).toLocaleString('bn-BD')
@@ -125,6 +126,7 @@ export default function App() {
           />
         )}
       </main>
+      <BackgroundMusic />
       <Footer s={settings} go={go} />
       <BottomNav page={page} go={go} />
     </div>

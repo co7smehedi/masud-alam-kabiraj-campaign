@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { getSongBlobUrl } from './song'
 
 // সমর্থক পোস্টার — আলাদা মডিউল। সরাতে চাইলে এই ফাইল আর App.jsx-এর
 // import / route / বাটন — এই তিন জায়গা মুছলেই আগের ওয়েবসাইট হুবহু ফিরে আসবে।
@@ -189,6 +190,10 @@ export default function SupporterPosterPage({ go }) {
   const [fontsReady, setFontsReady] = useState(false)
   const [msg, setMsg] = useState('')
   const [savedUrl, setSavedUrl] = useState('')
+  const [videoBusy, setVideoBusy] = useState(false)
+  const [videoProgress, setVideoProgress] = useState(0)
+  const [videoUrl, setVideoUrl] = useState('')
+  const videoCancelRef = useRef(null)
 
   useEffect(() => {
     const img = new Image()
@@ -308,6 +313,133 @@ export default function SupporterPosterPage({ go }) {
     showSaved(dataUrl, 'ডাউনলোড শুরু হয়েছে — ফোনের গ্যালারি বা ডাউনলোডে পোস্টারটা পাবেন। না পেলে নিচের ছবির ওপর চেপে ধরে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিন।')
   }
 
+
+  const deliverVideo = async (blob, ext) => {
+    const url = URL.createObjectURL(blob)
+    setVideoUrl(url)
+    const ua = navigator.userAgent
+    const isIOS = /iPhone|iPad|iPod/.test(ua)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    const inApp = /FBAN|FBAV|Messenger|Instagram/.test(ua)
+    if (inApp) {
+      setMsg('ভিডিও তৈরি হয়েছে — নিচে ভিডিওটা দেওয়া হলো। ভিডিওর ওপর চেপে ধরে সেভ করুন, না হলে লিংকটা Chrome ব্রাউজারে খুলে ডাউনলোড করুন।')
+      return
+    }
+    if (isIOS) {
+      const file = new File([blob], `masud-alam-supporter-video.${ext}`, { type: blob.type })
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'মাসুদ আলম কবিরাজ — সমর্থক ভিডিও' })
+          setMsg('মেনু থেকে “ভিডিও সংরক্ষণ করুন / Save Video” চাপ দিলেই ভিডিও ফোনে সেভ হবে।')
+          return
+        } catch { /* বাতিল করলে নিচের ভিডিও থেকে সেভ করা যাবে */ }
+      }
+      setMsg('ভিডিও তৈরি হয়েছে — নিচের ভিডিওর ওপর চেপে ধরে সেভ করুন।')
+      return
+    }
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `masud-alam-supporter-video.${ext}`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setMsg('গানসহ ভিডিও ডাউনলোড শুরু হয়েছে — ফোনের গ্যালারি বা ডাউনলোডে পাবেন।')
+  }
+
+  const makeVideo = async () => {
+    if (videoBusy) return
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+      setMsg('এই ফোনের ব্রাউজারে ভিডিও তৈরি করা যাচ্ছে না। শুধু ছবি ডাউনলোড করুন, অথবা Chrome ব্রাউজারে খুলে চেষ্টা করুন।')
+      return
+    }
+    setVideoBusy(true)
+    setVideoProgress(0)
+    setVideoUrl('')
+    setMsg('গানসহ ভিডিও তৈরি হচ্ছে… পেজটা খোলা রাখুন, একটু সময় লাগবে।')
+    window.dispatchEvent(new Event('poster-video-start'))
+    try {
+      const songUrl = await getSongBlobUrl()
+      const arrayBuffer = await (await fetch(songUrl)).arrayBuffer()
+      const ctx = new (window.AudioContext || window.webkitAudioContext)()
+      const audioBuffer = await ctx.decodeAudioData(arrayBuffer)
+      const testSecs = Number(new URLSearchParams(location.search).get('videoTest')) || 0
+      const duration = testSecs > 0 ? Math.min(testSecs, audioBuffer.duration) : audioBuffer.duration
+
+      const vw = 720
+      const vh = 900
+      const vcanvas = document.createElement('canvas')
+      vcanvas.width = vw
+      vcanvas.height = vh
+      const vctx = vcanvas.getContext('2d')
+      const poster = canvasRef.current
+
+      const stream = vcanvas.captureStream(24)
+      const dest = ctx.createMediaStreamDestination()
+      const source = ctx.createBufferSource()
+      source.buffer = audioBuffer
+      const gain = ctx.createGain()
+      gain.gain.value = 0.7
+      source.connect(gain)
+      gain.connect(dest)
+      gain.connect(ctx.destination)
+      dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t))
+
+      const mime = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+        .find((m) => MediaRecorder.isTypeSupported(m)) || ''
+      const recorder = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 2000000 })
+      const chunks = []
+      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
+
+      const startedAt = performance.now()
+      let raf = 0
+      let cancelled = false
+      videoCancelRef.current = () => { cancelled = true }
+      const draw = () => {
+        const elapsed = (performance.now() - startedAt) / 1000
+        const k = Math.min(1, elapsed / duration)
+        setVideoProgress(Math.round(k * 100))
+        const scale = 1 + k * 0.06
+        const dw = vw * scale
+        const dh = vh * scale
+        vctx.fillStyle = '#0a1633'
+        vctx.fillRect(0, 0, vw, vh)
+        vctx.drawImage(poster, (vw - dw) / 2, (vh - dh) / 2, dw, dh)
+        if (k < 1 && !cancelled) raf = requestAnimationFrame(draw)
+      }
+
+      const done = new Promise((resolve) => { recorder.onstop = resolve })
+      recorder.start(500)
+      source.start()
+      draw()
+      await new Promise((resolve) => {
+        const tick = setInterval(() => {
+          if (cancelled || (performance.now() - startedAt) / 1000 >= duration) {
+            clearInterval(tick)
+            resolve()
+          }
+        }, 200)
+      })
+      cancelAnimationFrame(raf)
+      try { source.stop() } catch { /* শেষ */ }
+      recorder.stop()
+      await done
+      ctx.close()
+      if (cancelled) {
+        setMsg('ভিডিও তৈরি বন্ধ করা হয়েছে।')
+        return
+      }
+      const type = mime.split(';')[0] || 'video/webm'
+      const ext = type.includes('mp4') ? 'mp4' : 'webm'
+      await deliverVideo(new Blob(chunks, { type }), ext)
+    } catch {
+      setMsg('ভিডিও তৈরি হয়নি। আবার চেষ্টা করুন, অথবা শুধু ছবি ডাউনলোড করুন।')
+    } finally {
+      videoCancelRef.current = null
+      setVideoBusy(false)
+      window.dispatchEvent(new Event('poster-video-end'))
+    }
+  }
+
   return (
     <section className="subpage">
       <button className="back-btn" onClick={() => go('home')}>← হোমে ফিরুন</button>
@@ -366,9 +498,33 @@ export default function SupporterPosterPage({ go }) {
         onClick={download}
         style={{ background: `linear-gradient(135deg, #e01a3c, ${RED})`, color: '#fff', borderColor: RED, textAlign: 'center' }}
       >
-        ৩) পোস্টার ডাউনলোড করুন
+        ৩) শুধু ছবি ডাউনলোড করুন
       </button>
+      <button
+        className="big-btn"
+        onClick={makeVideo}
+        disabled={videoBusy}
+        style={{ background: `linear-gradient(135deg, ${NAVY2}, ${NAVY})`, color: GOLD2, borderColor: GOLD, textAlign: 'center' }}
+      >
+        {videoBusy ? `🎵 ভিডিও তৈরি হচ্ছে… ${videoProgress}%` : '৪) গানসহ ভিডিও ডাউনলোড করুন'}
+      </button>
+      {videoBusy && (
+        <button className="big-btn outline" onClick={() => videoCancelRef.current?.()} style={{ textAlign: 'center' }}>
+          ভিডিও তৈরি বন্ধ করুন
+        </button>
+      )}
       {msg && <p className="empty">{msg}</p>}
+      {videoUrl && (
+        <video
+          src={videoUrl}
+          controls
+          playsInline
+          style={{
+            width: '100%', maxWidth: 520, display: 'block', margin: '18px auto',
+            borderRadius: 18, border: `3px solid ${GOLD}`, background: '#000',
+          }}
+        />
+      )}
       {savedUrl && (
         <img
           id="poster-saved"
