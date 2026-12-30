@@ -188,6 +188,7 @@ export default function SupporterPosterPage({ go }) {
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [fontsReady, setFontsReady] = useState(false)
   const [msg, setMsg] = useState('')
+  const [savedUrl, setSavedUrl] = useState('')
 
   useEffect(() => {
     const img = new Image()
@@ -254,9 +255,28 @@ export default function SupporterPosterPage({ go }) {
     }, 'image/png')
   })
 
+  const showSaved = (file) => {
+    setSavedUrl((old) => {
+      if (old) URL.revokeObjectURL(old)
+      return URL.createObjectURL(file)
+    })
+    setMsg('নিচে তৈরি পোস্টারটা দেওয়া হলো। ছবির ওপর চেপে ধরে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিলেই ফোনে সেভ হয়ে যাবে।')
+  }
+
   const download = async () => {
     const file = await makeFile()
     if (!file) { setMsg('পোস্টার তৈরি হয়নি, আবার চেষ্টা করুন।'); return }
+    // iPhone-এ সরাসরি ডাউনলোড অনেক সময় কাজ করে না — শেয়ার মেনু থেকে
+    // “ছবি সংরক্ষণ করুন” দিলে ছবি ফোনে সেভ হয়।
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'মাসুদ আলম কবিরাজ — সমর্থক পোস্টার' })
+        setMsg('মেনু থেকে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিলেই পোস্টার ফোনে সেভ হবে।')
+        return
+      } catch (err) {
+        if (err?.name === 'AbortError') { showSaved(file); return }
+      }
+    }
     const url = URL.createObjectURL(file)
     const a = document.createElement('a')
     a.href = url
@@ -265,20 +285,10 @@ export default function SupporterPosterPage({ go }) {
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 4000)
-    setMsg('পোস্টার ডাউনলোড হচ্ছে। ফোনে না পেলে নিচের “শেয়ার / সংরক্ষণ করুন” বাটন ব্যবহার করুন।')
+    showSaved(file)
   }
 
-  const share = async () => {
-    const file = await makeFile()
-    if (!file) { setMsg('পোস্টার তৈরি হয়নি, আবার চেষ্টা করুন।'); return }
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: 'মাসুদ আলম কবিরাজ — সমর্থক পোস্টার' })
-        return
-      } catch { /* ব্যবহারকারী বাতিল করলে কিছু নয় */ }
-    }
-    download()
-  }
+  const share = download
 
   return (
     <section className="subpage">
@@ -344,6 +354,16 @@ export default function SupporterPosterPage({ go }) {
         শেয়ার / সংরক্ষণ করুন
       </button>
       {msg && <p className="empty">{msg}</p>}
+      {savedUrl && (
+        <img
+          src={savedUrl}
+          alt="তৈরি সমর্থক পোস্টার"
+          style={{
+            width: '100%', maxWidth: 520, display: 'block', margin: '18px auto',
+            borderRadius: 18, border: `3px solid ${GOLD}`,
+          }}
+        />
+      )}
     </section>
   )
 }
