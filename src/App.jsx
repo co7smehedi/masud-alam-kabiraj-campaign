@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { supabase, supabaseReady } from './supabase'
 import { DEFAULT_SETTINGS, DEFAULT_PLEDGES, DEFAULT_MEDIA, DEFAULT_NEWS } from './defaults'
 import AdminPage from './Admin.jsx'
+import SupporterPosterPage from './SupporterPoster.jsx'
 import { mediaEmbed, youtubeThumb, isFacebookLink } from './mediaUtils'
 
 const bn = (n) => Number(n).toLocaleString('bn-BD')
@@ -102,6 +103,7 @@ export default function App() {
         {page === 'slip' && <SlipPage s={settings} go={go} />}
         {page === 'complaint' && <ComplaintPage go={go} />}
         {page === 'vote-rules' && <VoteRulesPage s={settings} go={go} />}
+        {page === 'support' && <SupporterPosterPage go={go} />}
         {(page === 'campaign' || page.startsWith('campaign/')) && (
           <GalleryPage title="প্রচারণা" items={campaignMedia} focusedId={focusedMediaId('campaign')} go={go} />
         )}
@@ -171,6 +173,14 @@ function Home({ s, pledges, rallyPhotos, rallyVideos, campaignMedia, news, comme
           <button className="big-btn outline" onClick={() => go('vote-rules')}>
             🗳️ ভোট দেওয়ার নিয়ম
             <small>ধাপে ধাপে সহজ করে দেখুন</small>
+          </button>
+          <button
+            className="big-btn"
+            onClick={() => go('support')}
+            style={{ background: 'linear-gradient(135deg, #e01a3c, #c8102e)', color: '#fff', borderColor: '#c8102e' }}
+          >
+            🤝 মাসুদ আলমকে সমর্থন করুন
+            <small>নিজের ছবি ও নাম দিয়ে পোস্টার বানিয়ে ডাউনলোড করুন</small>
           </button>
         </div>
         <div className="hero-photo-wrap">
