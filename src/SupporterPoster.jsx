@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 // import / route / বাটন — এই তিন জায়গা মুছলেই আগের ওয়েবসাইট হুবহু ফিরে আসবে।
 const W = 1080
 const H = 1350
-const CIRCLE = { x: 820, y: 772, r: 132 }
+const CIRCLE = { x: 820, y: 715, r: 175 }
 const NAVY = '#0a1633'
 const NAVY2 = '#12224d'
 const GOLD = '#d9a93b'
@@ -72,37 +72,37 @@ function drawPoster(ctx, candidate, supporter, name, zoom, offset) {
 
   ctx.fillStyle = RED
   fitFont(ctx, 'দুর্নীতিমুক্ত, স্বচ্ছতা ও জবাবদিহিতা', maxW, 31, 700, SANS)
-  ctx.fillText('দুর্নীতিমুক্ত, স্বচ্ছতা ও জবাবদিহিতা', cx, 72)
+  ctx.fillText('দুর্নীতিমুক্ত, স্বচ্ছতা ও জবাবদিহিতা', cx, 64)
   ctx.fillStyle = NAVY
   fitFont(ctx, 'নিশ্চিতের লক্ষ্যে', maxW, 31, 600, SANS)
-  ctx.fillText('নিশ্চিতের লক্ষ্যে', cx, 114)
+  ctx.fillText('নিশ্চিতের লক্ষ্যে', cx, 104)
 
   ctx.fillStyle = NAVY
   ctx.font = `600 36px ${SANS}`
-  ctx.fillText('আসন্ন', cx, 172)
+  ctx.fillText('আসন্ন', cx, 152)
 
   ctx.fillStyle = RED
-  fitFont(ctx, '১২ নং চান্দ্রা', maxW, 66, 800, SERIF)
-  ctx.fillText('১২ নং চান্দ্রা', cx, 242)
+  fitFont(ctx, '১২ নং চান্দ্রা', maxW, 62, 800, SERIF)
+  ctx.fillText('১২ নং চান্দ্রা', cx, 218)
 
   ctx.fillStyle = NAVY
-  fitFont(ctx, 'ইউনিয়ন পরিষদ নির্বাচনে', maxW, 40, 700, SANS)
-  ctx.fillText('ইউনিয়ন পরিষদ নির্বাচনে', cx, 296)
+  fitFont(ctx, 'ইউনিয়ন পরিষদ নির্বাচনে', maxW, 38, 700, SANS)
+  ctx.fillText('ইউনিয়ন পরিষদ নির্বাচনে', cx, 268)
 
   // ওয়ার্ডের গোল ব্যানার
   ctx.fillStyle = GOLD
-  roundRect(ctx, cx - 190, 322, 380, 62, 31)
+  roundRect(ctx, cx - 190, 288, 380, 58, 29)
   ctx.fill()
   ctx.fillStyle = NAVY
   ctx.font = `700 38px ${SANS}`
-  ctx.fillText('২ নং ওয়ার্ড থেকে', cx, 366)
+  ctx.fillText('২ নং ওয়ার্ড থেকে', cx, 330)
 
   ctx.fillStyle = RED
-  fitFont(ctx, 'মেম্বার', maxW, 96, 800, SERIF)
-  ctx.fillText('মেম্বার', cx, 486)
+  fitFont(ctx, 'মেম্বার', maxW, 88, 800, SERIF)
+  ctx.fillText('মেম্বার', cx, 440)
   ctx.fillStyle = NAVY
-  fitFont(ctx, 'পদপ্রার্থী', maxW, 74, 800, SERIF)
-  ctx.fillText('পদপ্রার্থী', cx, 572)
+  fitFont(ctx, 'পদপ্রার্থী', maxW, 68, 800, SERIF)
+  ctx.fillText('পদপ্রার্থী', cx, 514)
 
   // সমর্থকের গোল ছবি
   ctx.save()
@@ -120,17 +120,17 @@ function drawPoster(ctx, candidate, supporter, name, zoom, offset) {
     ctx.fillRect(CIRCLE.x - CIRCLE.r, CIRCLE.y - CIRCLE.r, CIRCLE.r * 2, CIRCLE.r * 2)
     ctx.fillStyle = '#d8cfae'
     ctx.beginPath()
-    ctx.arc(CIRCLE.x, CIRCLE.y - 52, 38, 0, Math.PI * 2)
+    ctx.arc(CIRCLE.x, CIRCLE.y - 66, 48, 0, Math.PI * 2)
     ctx.fill()
     ctx.beginPath()
-    ctx.arc(CIRCLE.x, CIRCLE.y + 66, 64, Math.PI, Math.PI * 2)
+    ctx.arc(CIRCLE.x, CIRCLE.y + 84, 82, Math.PI, Math.PI * 2)
     ctx.fill()
     ctx.fillStyle = 'rgba(255,255,255,.88)'
-    roundRect(ctx, CIRCLE.x - 92, CIRCLE.y + 74, 184, 50, 25)
+    roundRect(ctx, CIRCLE.x - 100, CIRCLE.y + 98, 200, 54, 27)
     ctx.fill()
     ctx.fillStyle = NAVY
     ctx.font = `700 32px ${SANS}`
-    ctx.fillText('আপনার ছবি', CIRCLE.x, CIRCLE.y + 109)
+    ctx.fillText('আপনার ছবি', CIRCLE.x, CIRCLE.y + 135)
   }
   ctx.restore()
   ctx.beginPath()
@@ -147,11 +147,11 @@ function drawPoster(ctx, candidate, supporter, name, zoom, offset) {
   // সৌজন্যে ও সমর্থকের নাম
   ctx.fillStyle = NAVY
   ctx.font = `600 30px ${SANS}`
-  ctx.fillText('সৌজন্যে:', cx, 952)
+  ctx.fillText('সৌজন্যে:', cx, 930)
   const shownName = name.trim() || 'আপনার নাম'
   ctx.fillStyle = name.trim() ? RED : '#9a9176'
-  fitFont(ctx, shownName, maxW, 46, 700, SANS)
-  ctx.fillText(shownName, cx, 1000)
+  fitFont(ctx, shownName, maxW, 44, 700, SANS)
+  ctx.fillText(shownName, cx, 982)
 
   // নিচের লাল ব্যান্ড
   ctx.fillStyle = RED
