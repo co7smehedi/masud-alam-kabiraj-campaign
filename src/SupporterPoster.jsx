@@ -255,20 +255,22 @@ export default function SupporterPosterPage({ go }) {
     }, 'image/png')
   })
 
-  const showSaved = (file) => {
+  const showSaved = (file, message) => {
     setSavedUrl((old) => {
       if (old) URL.revokeObjectURL(old)
       return URL.createObjectURL(file)
     })
-    setMsg('নিচে তৈরি পোস্টারটা দেওয়া হলো। ছবির ওপর চেপে ধরে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিলেই ফোনে সেভ হয়ে যাবে।')
+    setMsg(message || 'নিচে তৈরি পোস্টারটা দেওয়া হলো। ছবির ওপর চেপে ধরে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিলেই ফোনে সেভ হয়ে যাবে।')
   }
 
   const download = async () => {
     const file = await makeFile()
     if (!file) { setMsg('পোস্টার তৈরি হয়নি, আবার চেষ্টা করুন।'); return }
-    // iPhone-এ সরাসরি ডাউনলোড অনেক সময় কাজ করে না — শেয়ার মেনু থেকে
-    // “ছবি সংরক্ষণ করুন” দিলে ছবি ফোনে সেভ হয়।
-    if (navigator.canShare?.({ files: [file] })) {
+    // শুধু iPhone-এ শেয়ার মেনু, কারণ সেখানে সরাসরি ডাউনলোড কাজ করে না।
+    // Android-এ সরাসরি ডাউনলোড — ছবি গ্যালারি/ডাউনলোডে চলে যাবে।
+    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    if (isIOS && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: 'মাসুদ আলম কবিরাজ — সমর্থক পোস্টার' })
         setMsg('মেনু থেকে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিলেই পোস্টার ফোনে সেভ হবে।')
@@ -285,7 +287,7 @@ export default function SupporterPosterPage({ go }) {
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 4000)
-    showSaved(file)
+    showSaved(file, 'ডাউনলোড শুরু হয়েছে — ফোনের গ্যালারি বা ডাউনলোডে পোস্টারটা পাবেন। না পেলে নিচের ছবির ওপর চেপে ধরে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিন।')
   }
 
   const share = download
