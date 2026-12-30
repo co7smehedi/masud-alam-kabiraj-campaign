@@ -193,6 +193,7 @@ export default function SupporterPosterPage({ go }) {
   const [videoBusy, setVideoBusy] = useState(false)
   const [videoProgress, setVideoProgress] = useState(0)
   const [videoUrl, setVideoUrl] = useState('')
+  const [videoFile, setVideoFile] = useState(null)
   const videoCancelRef = useRef(null)
 
   useEffect(() => {
@@ -317,6 +318,7 @@ export default function SupporterPosterPage({ go }) {
   const deliverVideo = async (blob, ext) => {
     const url = URL.createObjectURL(blob)
     setVideoUrl(url)
+    setVideoFile(new File([blob], `masud-alam-supporter-video.${ext}`, { type: blob.type }))
     const ua = navigator.userAgent
     const isIOS = /iPhone|iPad|iPod/.test(ua)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
@@ -361,19 +363,21 @@ export default function SupporterPosterPage({ go }) {
       const songUrl = await getSongBlobUrl()
       const arrayBuffer = await (await fetch(songUrl)).arrayBuffer()
       const ctx = new (window.AudioContext || window.webkitAudioContext)()
+      await ctx.resume()
       const audioBuffer = await ctx.decodeAudioData(arrayBuffer)
       const testSecs = Number(new URLSearchParams(location.search).get('videoTest')) || 0
       const duration = testSecs > 0 ? Math.min(testSecs, audioBuffer.duration) : audioBuffer.duration
 
-      const vw = 720
-      const vh = 900
+      const isIOSDevice = /iPhone|iPad|iPod/.test(navigator.userAgent)
+      const vw = isIOSDevice ? 540 : 720
+      const vh = isIOSDevice ? 675 : 900
       const vcanvas = document.createElement('canvas')
       vcanvas.width = vw
       vcanvas.height = vh
       const vctx = vcanvas.getContext('2d')
       const poster = canvasRef.current
 
-      const stream = vcanvas.captureStream(24)
+      const stream = vcanvas.captureStream(isIOSDevice ? 20 : 24)
       const dest = ctx.createMediaStreamDestination()
       const source = ctx.createBufferSource()
       source.buffer = audioBuffer
@@ -386,7 +390,7 @@ export default function SupporterPosterPage({ go }) {
 
       const mime = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
         .find((m) => MediaRecorder.isTypeSupported(m)) || ''
-      const recorder = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: 2000000 })
+      const recorder = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: isIOSDevice ? 1200000 : 2000000 })
       const chunks = []
       recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
 
@@ -421,8 +425,8 @@ export default function SupporterPosterPage({ go }) {
       })
       cancelAnimationFrame(raf)
       try { source.stop() } catch { /* শেষ */ }
-      recorder.stop()
-      await done
+      try { recorder.stop() } catch { /* ইতিমধ্যে বন্ধ */ }
+      await Promise.race([done, new Promise((r) => setTimeout(r, 8000))])
       ctx.close()
       if (cancelled) {
         setMsg('ভিডিও তৈরি বন্ধ করা হয়েছে।')
@@ -514,6 +518,29 @@ export default function SupporterPosterPage({ go }) {
         </button>
       )}
       {msg && <p className="empty">{msg}</p>}
+      {videoUrl && videoFile && (
+        <button
+          className="big-btn"
+          onClick={async () => {
+            if (navigator.canShare?.({ files: [videoFile] })) {
+              try {
+                await navigator.share({ files: [videoFile], title: 'মাসুদ আলম কবিরাজ — সমর্থক ভিডিও' })
+                setMsg('মেনু থেকে “ভিডিও সংরক্ষণ করুন / Save Video” চাপ দিলেই ভিডিও গ্যালারিতে সেভ হবে।')
+                return
+              } catch { /* বাতিল */ }
+            }
+            const a = document.createElement('a')
+            a.href = videoUrl
+            a.download = videoFile.name
+            document.body.appendChild(a)
+            a.click()
+            a.remove()
+          }}
+          style={{ background: `linear-gradient(135deg, #e01a3c, ${RED})`, color: '#fff', borderColor: RED, textAlign: 'center' }}
+        >
+          📥 ভিডিও সেভ করুন
+        </button>
+      )}
       {videoUrl && (
         <video
           src={videoUrl}
