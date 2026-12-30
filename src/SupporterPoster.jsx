@@ -255,42 +255,58 @@ export default function SupporterPosterPage({ go }) {
     }, 'image/png')
   })
 
-  const showSaved = (file, message) => {
-    setSavedUrl((old) => {
-      if (old) URL.revokeObjectURL(old)
-      return URL.createObjectURL(file)
+  const showSaved = (dataUrl, message) => {
+    setSavedUrl(dataUrl)
+    setMsg(message)
+    requestAnimationFrame(() => {
+      document.getElementById('poster-saved')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     })
-    setMsg(message || 'নিচে তৈরি পোস্টারটা দেওয়া হলো। ছবির ওপর চেপে ধরে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিলেই ফোনে সেভ হয়ে যাবে।')
   }
 
   const download = async () => {
-    const file = await makeFile()
-    if (!file) { setMsg('পোস্টার তৈরি হয়নি, আবার চেষ্টা করুন।'); return }
-    // শুধু iPhone-এ শেয়ার মেনু, কারণ সেখানে সরাসরি ডাউনলোড কাজ করে না।
-    // Android-এ সরাসরি ডাউনলোড — ছবি গ্যালারি/ডাউনলোডে চলে যাবে।
-    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    const dataUrl = canvasRef.current.toDataURL('image/png')
+    const ua = navigator.userAgent
+    const isIOS = /iPhone|iPad|iPod/.test(ua)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-    if (isIOS && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: 'মাসুদ আলম কবিরাজ — সমর্থক পোস্টার' })
-        setMsg('মেনু থেকে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিলেই পোস্টার ফোনে সেভ হবে।')
-        return
-      } catch (err) {
-        if (err?.name === 'AbortError') { showSaved(file); return }
-      }
-    }
-    const url = URL.createObjectURL(file)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = file.name
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 4000)
-    showSaved(file, 'ডাউনলোড শুরু হয়েছে — ফোনের গ্যালারি বা ডাউনলোডে পোস্টারটা পাবেন। না পেলে নিচের ছবির ওপর চেপে ধরে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিন।')
-  }
+    const inApp = /FBAN|FBAV|Messenger|Instagram/.test(ua)
 
-  const share = download
+    // Messenger/Facebook-এর ভেতরের ব্রাউজারে ডাউনলোড আটকে যায় —
+    // তৈরি ছবিটা দেখিয়ে চেপে ধরে সেভ করতে বলা হয়, এটা ওখানেই কাজ করে।
+    if (inApp) {
+      showSaved(dataUrl, 'নিচে তৈরি পোস্টারটা দেওয়া হলো। ছবির ওপর চেপে ধরে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিলেই গ্যালারিতে সেভ হয়ে যাবে।')
+      return
+    }
+
+    // iPhone ওয়েবসাইট থেকে সরাসরি গ্যালারিতে সেভ করতে দেয় না,
+    // তাই সেখানে সেভের মেনু; Android-এ কোনো শেয়ার মেনু নয়।
+    if (isIOS) {
+      const file = await makeFile()
+      if (file && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'মাসুদ আলম কবিরাজ — সমর্থক পোস্টার' })
+          setMsg('মেনু থেকে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিলেই পোস্টার ফোনে সেভ হবে।')
+          return
+        } catch { /* বাতিল করলে নিচের ছবি থেকে সেভ করা যাবে */ }
+      }
+      showSaved(dataUrl, 'নিচে তৈরি পোস্টারটা দেওয়া হলো। ছবির ওপর চেপে ধরে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিলেই ফোনে সেভ হয়ে যাবে।')
+      return
+    }
+
+    // Android/কম্পিউটার: সার্ভার থেকে সরাসরি ডাউনলোড, শেয়ার মেনু আসবে না।
+    const form = document.createElement('form')
+    form.method = 'POST'
+    form.action = '/api/poster-download'
+    form.target = '_blank'
+    const input = document.createElement('input')
+    input.type = 'hidden'
+    input.name = 'data'
+    input.value = dataUrl
+    form.appendChild(input)
+    document.body.appendChild(form)
+    form.submit()
+    form.remove()
+    showSaved(dataUrl, 'ডাউনলোড শুরু হয়েছে — ফোনের গ্যালারি বা ডাউনলোডে পোস্টারটা পাবেন। না পেলে নিচের ছবির ওপর চেপে ধরে “ছবি সংরক্ষণ করুন / Save Image” চাপ দিন।')
+  }
 
   return (
     <section className="subpage">
@@ -352,12 +368,10 @@ export default function SupporterPosterPage({ go }) {
       >
         ৩) পোস্টার ডাউনলোড করুন
       </button>
-      <button className="big-btn outline" onClick={share} style={{ textAlign: 'center' }}>
-        শেয়ার / সংরক্ষণ করুন
-      </button>
       {msg && <p className="empty">{msg}</p>}
       {savedUrl && (
         <img
+          id="poster-saved"
           src={savedUrl}
           alt="তৈরি সমর্থক পোস্টার"
           style={{
