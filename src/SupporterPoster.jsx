@@ -47,9 +47,9 @@ function drawPoster(ctx, candidate, supporter, name, zoom, offset) {
   const photoW = 552
   const photoH = 1010
   if (candidate) {
-    // মুখ আর হাত যাতে থাকে সেভাবে কাটা
+    // বামদিক থেকে কাটা, যাতে পেছনের ব্যানারের লেখা অর্ধেক কেটে ভুল বানান না লাগে
     const sw = candidate.naturalHeight * (photoW / photoH)
-    const sx = Math.max(0, Math.min(candidate.naturalWidth - sw, candidate.naturalWidth * 0.14))
+    const sx = 0
     ctx.drawImage(candidate, sx, 0, sw, candidate.naturalHeight, 0, 0, photoW, photoH)
   } else {
     ctx.fillStyle = NAVY2
@@ -120,14 +120,17 @@ function drawPoster(ctx, candidate, supporter, name, zoom, offset) {
     ctx.fillRect(CIRCLE.x - CIRCLE.r, CIRCLE.y - CIRCLE.r, CIRCLE.r * 2, CIRCLE.r * 2)
     ctx.fillStyle = '#d8cfae'
     ctx.beginPath()
-    ctx.arc(CIRCLE.x, CIRCLE.y - 34, 42, 0, Math.PI * 2)
+    ctx.arc(CIRCLE.x, CIRCLE.y - 52, 38, 0, Math.PI * 2)
     ctx.fill()
     ctx.beginPath()
-    ctx.arc(CIRCLE.x, CIRCLE.y + 92, 72, Math.PI, Math.PI * 2)
+    ctx.arc(CIRCLE.x, CIRCLE.y + 66, 64, Math.PI, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,.88)'
+    roundRect(ctx, CIRCLE.x - 92, CIRCLE.y + 74, 184, 50, 25)
     ctx.fill()
     ctx.fillStyle = NAVY
-    ctx.font = `700 34px ${SANS}`
-    ctx.fillText('আপনার ছবি', CIRCLE.x, CIRCLE.y + 108)
+    ctx.font = `700 32px ${SANS}`
+    ctx.fillText('আপনার ছবি', CIRCLE.x, CIRCLE.y + 109)
   }
   ctx.restore()
   ctx.beginPath()
