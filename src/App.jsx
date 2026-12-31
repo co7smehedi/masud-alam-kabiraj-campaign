@@ -88,7 +88,7 @@ export default function App() {
 
   const rallyPhotos = media.filter((x) => x.kind === 'photo' && x.category === 'rally')
   const rallyVideos = media.filter((x) => x.kind === 'video' && x.category === 'rally')
-  const campaignMedia = media.filter((x) => x.category !== 'rally')
+  const campaignMedia = media.filter((x) => x.category !== 'rally').sort((a, b) => (b.id === 'seed-campaign-2026-12-31') - (a.id === 'seed-campaign-2026-12-31'))
   const focusedMediaId = (prefix) => (page.startsWith(`${prefix}/`)
     ? decodeURIComponent(page.slice(prefix.length + 1)) : '')
 
