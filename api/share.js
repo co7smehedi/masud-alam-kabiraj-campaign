@@ -13,6 +13,8 @@ const SEED_MEDIA = {
   'seed-candidate': { title: 'প্রার্থী', url: '/images/candidate.jpg', kind: 'photo' },
   'seed-nomination': { title: 'মনোনয়ন সংক্রান্ত ভিডিও', url: 'https://www.facebook.com/reel/2208240406467013/', kind: 'video' },
   'seed-reel': { title: 'প্রচারণা ভিডিও', url: '/video/campaign-reel.mp4', kind: 'video' },
+  'seed-campaign-2026-12-31': { title: 'মুরব্বিদের দোয়া — আজকের প্রচারণা (৩১ ডিসেম্বর ২০২৬)', url: '/images/candidate.jpg', kind: 'photo' },
+  'seed-campaign-video-2026-12-31': { title: 'মুরব্বিদের দোয়া নিয়ে আজকের প্রচারণা (৩১ ডিসেম্বর ২০২৬)', url: '/images/candidate.jpg', kind: 'video' },
 }
 for (let n = 1; n <= 6; n++) {
   SEED_MEDIA[`seed-rally-${n}`] = { title: 'সমাবেশের ছবি', url: `/images/rally-${n}.jpg`, kind: 'photo' }

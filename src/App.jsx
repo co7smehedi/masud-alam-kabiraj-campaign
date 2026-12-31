@@ -88,7 +88,7 @@ export default function App() {
 
   const rallyPhotos = media.filter((x) => x.kind === 'photo' && x.category === 'rally')
   const rallyVideos = media.filter((x) => x.kind === 'video' && x.category === 'rally')
-  const campaignMedia = media.filter((x) => x.category !== 'rally').sort((a, b) => (b.id === 'seed-campaign-2026-12-31') - (a.id === 'seed-campaign-2026-12-31'))
+  const campaignMedia = media.filter((x) => x.category !== 'rally').sort((a, b) => (['seed-campaign-video-2026-12-31', 'seed-campaign-2026-12-31'].indexOf(a.id) + 1 || 99) - (['seed-campaign-video-2026-12-31', 'seed-campaign-2026-12-31'].indexOf(b.id) + 1 || 99))
   const focusedMediaId = (prefix) => (page.startsWith(`${prefix}/`)
     ? decodeURIComponent(page.slice(prefix.length + 1)) : '')
 
@@ -308,12 +308,38 @@ function PledgeList({ pledges }) {
   )
 }
 
+
+// .b64.txt আকারে রাখা ভিডিওকে blob URL বানিয়ে চালানো
+function useResolvedVideoUrl(url) {
+  const [resolved, setResolved] = useState(url && url.endsWith('.b64.txt') ? '' : url)
+  useEffect(() => {
+    if (!url || !url.endsWith('.b64.txt')) { setResolved(url); return }
+    let alive = true
+    let objectUrl = ''
+    const m = url.match(/^(.*)\.(\d+)\.b64\.txt$/)
+    const load = m
+      ? Promise.all(Array.from({ length: Number(m[2]) }, (_, i) => fetch(`${m[1]}.b64.txt.part${i + 1}`).then((r) => r.text()))).then((ps) => ps.join(''))
+      : fetch(url).then((r) => r.text())
+    load.then((b64) => {
+      if (!alive) return
+      const bin = atob(b64.trim())
+      const bytes = new Uint8Array(bin.length)
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+      objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }))
+      setResolved(objectUrl)
+    }).catch(() => {})
+    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl) }
+  }, [url])
+  return resolved
+}
+
 function VideoPlayer({ m, auto }) {
+  const videoUrl = useResolvedVideoUrl(m.url)
   const embed = mediaEmbed(m.url)
   if (embed) return <iframe className={`video-embed${embed.kind === 'post' ? ' post' : ''}`}
     src={embed.src + (auto && embed.src.includes('youtube') ? '&autoplay=1' : '')}
     title={m.title || 'ভিডিও'} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" />
-  return <video src={m.url} controls playsInline preload="metadata" autoPlay={auto} />
+  return videoUrl ? <video src={videoUrl} controls playsInline preload="metadata" autoPlay={auto} poster="/images/candidate.jpg" /> : <p className="empty">ভিডিও লোড হচ্ছে…</p>
 }
 
 function mediaShareUrl(m) {
@@ -366,8 +392,10 @@ function MediaThumb({ m, onOpen }) {
         <span className="video-thumb-wrap">
           {thumb
             ? <img src={thumb} alt={m.title || ''} loading="lazy" />
-            : <video src={`${m.url}#t=0.5`} muted playsInline preload="auto"
-                poster={m.url.includes('campaign-reel') ? '/images/candidate.jpg' : undefined} />}
+            : m.url.endsWith('.b64.txt')
+              ? <img src="/images/candidate.jpg" alt={m.title || ''} loading="lazy" />
+              : <video src={`${m.url}#t=0.5`} muted playsInline preload="auto"
+                poster={(m.url.includes('campaign-reel') || m.url.endsWith('.b64.txt')) ? '/images/candidate.jpg' : undefined} />}
           <span className="play-badge" aria-hidden="true">▶</span>
         </span>
       </button>
